@@ -22,13 +22,21 @@ export function EvalBar({
   disabledReason,
 }: EvalBarProps) {
   const isDisabled = Boolean(disabledReason);
+  // Always invoke the hook so toggling OFF stops the Stockfish worker immediately
   const { evaluation } = useStockfishEval(
     isDisabled ? null : fen,
     enabled && !isDisabled
   );
 
+  // Reserve the exact same slot width even when disabled so toggling Stockfish
+  // causes literally 0px shift in board x, y, width, and height on all viewports.
   if (!enabled) {
-    return null;
+    return (
+      <div
+        aria-hidden="true"
+        className="relative w-6 sm:w-7 min-w-6 sm:min-w-7 max-w-6 sm:max-w-7 shrink-0 self-stretch rounded-lg border border-transparent bg-transparent opacity-0 pointer-events-none select-none transition-opacity duration-200"
+      />
+    );
   }
 
   const whitePct = isDisabled ? 50 : evalToWhitePercent(evaluation);
@@ -54,7 +62,7 @@ export function EvalBar({
     <div
       title={tooltip}
       aria-label={tooltip}
-      className="relative w-6 sm:w-7 shrink-0 self-stretch overflow-hidden rounded-lg border border-white/15 bg-[#1b202c] shadow-lg shadow-black/40 select-none"
+      className="relative w-6 sm:w-7 min-w-6 sm:min-w-7 max-w-6 sm:max-w-7 shrink-0 self-stretch overflow-hidden rounded-lg border border-white/15 bg-[#1b202c] shadow-lg shadow-black/40 opacity-100 select-none transition-opacity duration-200"
     >
       {/* White advantage fill */}
       <div
@@ -76,7 +84,7 @@ export function EvalBar({
             ? 'text-slate-400'
             : labelOnLightBg
               ? 'text-[#0f1115]'
-              : 'text-[#e6edf3]'
+              : 'text-[#e6ecf2]'
         }`}
       >
         {scoreLabel}
