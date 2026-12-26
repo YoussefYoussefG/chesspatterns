@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "audit": "tsx scripts/audit-chess-data.ts"
+    "audit": "tsx scripts/audit-chess-data.ts",
+    "audit:tablebase": "tsx scripts/audit-chess-data.ts --tablebase"
   },
   "dependencies": {
     "@lichess-org/chessground": "^10.5.0",

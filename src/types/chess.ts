@@ -76,12 +76,13 @@ export interface EndgameOverlayLayer {
 export interface EndgamePosition {
   id: string;
   name: string;
-  category: 'Rook Endgames' | 'Pawn Endgames';
-  difficulty: 'Fundamental' | 'Essential' | 'Intermediate';
+  category: 'King & Pawn' | 'Rook Endgames' | 'Minor Pieces';
+  difficulty: 'Fundamental' | 'Intermediate' | 'Essential Technique';
   fen: string;
   userColor: PieceColor;
   expectedOutcome: 'win' | 'draw';
   goalText: string;
+  keyMove?: string;
   summary: string;
   keyPrinciples: string[];
   overlays: EndgameOverlayLayer[];

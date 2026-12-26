@@ -3,6 +3,9 @@ import { EXAMPLE_DETECTOR_FENS, PAWN_STRUCTURES } from '../src/data/pawnStructur
 import { ENDGAMES } from '../src/data/endgames';
 import { mirrorFen, mirrorOverlays, mirrorSquare, toPawnSkeletonFen } from '../src/lib/fenUtils';
 import { detectPawnStructure } from '../src/lib/pawnDetector';
+import { normalizeCategory } from '../src/lib/tablebase';
+
+const CHECK_TABLEBASE = process.argv.includes('--tablebase');
 
 const SQUARE_RE = /^[a-h][1-8]$/;
 let failures = 0;
@@ -14,7 +17,8 @@ function assert(cond: boolean, message: string) {
   }
 }
 
-console.log('=== ChessPatterns Data & Logic Audit ===\n');
+async function main() {
+  console.log('=== ChessPatterns Data & Logic Audit ===\n');
 
 // 1. Audit Pawn Structures
 console.log(`Checking ${PAWN_STRUCTURES.length} pawn structures...`);
@@ -163,8 +167,38 @@ for (const e of ENDGAMES) {
     }
   }
 
+  let tbNote = '';
+  if (CHECK_TABLEBASE) {
+    const res1 = await fetch(
+      `https://tablebase.lichess.ovh/standard?fen=${encodeURIComponent(e.fen)}`
+    );
+    assert(res1.ok, `[${e.id}] Tablebase HTTP ${res1.status} on original FEN`);
+    const data1 = (await res1.json()) as { category: Parameters<typeof normalizeCategory>[0] };
+    const wdl1 = normalizeCategory(data1.category);
+    assert(
+      wdl1 === e.expectedOutcome,
+      `[${e.id}] Original Tablebase WDL=${wdl1} != expected ${e.expectedOutcome}`
+    );
+
+    await new Promise((r) => setTimeout(r, 120));
+
+    const res2 = await fetch(
+      `https://tablebase.lichess.ovh/standard?fen=${encodeURIComponent(mFen)}`
+    );
+    assert(res2.ok, `[${e.id}] Tablebase HTTP ${res2.status} on mirrored FEN`);
+    const data2 = (await res2.json()) as { category: Parameters<typeof normalizeCategory>[0] };
+    const wdl2 = normalizeCategory(data2.category);
+    assert(
+      wdl2 === e.expectedOutcome,
+      `[${e.id}] Mirrored Tablebase WDL=${wdl2} != expected ${e.expectedOutcome}`
+    );
+
+    tbNote = ` | TB orig=${wdl1}(200) mirror=${wdl2}(200)`;
+    await new Promise((r) => setTimeout(r, 120));
+  }
+
   console.log(
-    `  OK  ${e.id.padEnd(15)} | turn ${origChess.turn()}→${mChess.turn()} | all 64 squares mirrored | overlays OK`
+    `  OK  ${e.id.padEnd(30)} | turn ${origChess.turn()}→${mChess.turn()} | all 64 squares mirrored${tbNote}`
   );
 }
 
@@ -173,4 +207,9 @@ if (failures > 0) {
   console.error(`AUDIT FAILED with ${failures} error(s).`);
   process.exit(1);
 }
-console.log('AUDIT PASSED: All FENs, arrows, outposts, Flip Colors mirroring, and reversed detector checks succeeded!');
+console.log(
+  `AUDIT PASSED: All ${PAWN_STRUCTURES.length} pawn structures, ${EXAMPLE_DETECTOR_FENS.length} examples, and ${ENDGAMES.length} endgames passed!`
+);
+}
+
+void main();

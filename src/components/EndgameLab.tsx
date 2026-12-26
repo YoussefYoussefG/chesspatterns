@@ -141,6 +141,7 @@ export function EndgameLab({ initialSlug, onSelectSlug }: EndgameLabProps = {}) 
   const [moveLog, setMoveLog] = useState<MoveLogEntry[]>([]);
   const [history, setHistory] = useState<Snapshot[]>([]);
   const [linkCopied, setLinkCopied] = useState(false);
+  const [showKeyMove, setShowKeyMove] = useState(false);
 
   // Tablebase state
   const [tbEval, setTbEval] = useState<TablebaseResponse | null>(null);
@@ -255,6 +256,7 @@ export function EndgameLab({ initialSlug, onSelectSlug }: EndgameLabProps = {}) 
     setHistory([]);
     setFeedback(null);
     setHintArrow(null);
+    setShowKeyMove(false);
     setEnabledOverlays(makeDefaultEnabledMap(activeEndgame));
     void loadPositionTablebase(initialFen);
 
@@ -575,7 +577,7 @@ export function EndgameLab({ initialSlug, onSelectSlug }: EndgameLabProps = {}) 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[248px_minmax(0,1fr)_360px] gap-5 items-start">
       {/* LEFT SIDEBAR: Classic Theoretical Endgames */}
-      <aside className="min-w-0 rounded-xl border border-white/10 bg-[#151821] p-3 lg:col-span-2 xl:col-span-1 xl:sticky xl:top-20">
+      <aside className="min-w-0 rounded-xl border border-white/10 bg-[#151821] p-3 lg:col-span-2 xl:col-span-1 xl:sticky xl:top-20 xl:max-h-[calc(100vh-6rem)] xl:overflow-y-auto">
         <div className="mb-3 flex items-center justify-between px-2">
           <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
             Endgame Library
@@ -967,9 +969,26 @@ export function EndgameLab({ initialSlug, onSelectSlug }: EndgameLabProps = {}) 
 
         {/* Key Principles */}
         <div className="rounded-xl border border-white/10 bg-[#151821] p-4 space-y-2.5">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-            Key Principles
-          </h3>
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+              Key Principles
+            </h3>
+            {activeEndgame.keyMove && (
+              <button
+                type="button"
+                onClick={() => setShowKeyMove((v) => !v)}
+                className={`rounded-full border px-2.5 py-0.5 text-[10px] font-semibold transition-colors cursor-pointer ${
+                  showKeyMove
+                    ? 'border-emerald-400/50 bg-emerald-500/20 text-emerald-200 font-mono'
+                    : 'border-white/15 bg-white/5 text-slate-300 hover:bg-white/10'
+                }`}
+              >
+                {showKeyMove
+                  ? `${activeEndgame.keyMove}${mirrored ? ' (orig.)' : ''}`
+                  : 'Reveal Key Move'}
+              </button>
+            )}
+          </div>
           {mirrored && (
             <div className="rounded-md border border-violet-400/30 bg-violet-500/10 px-2.5 py-1.5 text-[11px] text-violet-200">
               Board, overlays, and Tablebase are mirrored for your test. Notes below use the original orientation.
