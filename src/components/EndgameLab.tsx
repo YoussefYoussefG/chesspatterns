@@ -4,9 +4,14 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Chess } from 'chess.js';
 import type { Key } from '@lichess-org/chessground/types';
 import {
+  Activity,
   AlertTriangle,
   Check,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
   Cpu,
   FlipVertical2,
   Info,
@@ -17,9 +22,9 @@ import {
   Repeat,
   RotateCcw,
   Trophy,
-  Undo2,
 } from 'lucide-react';
 import { ChessBoard } from '@/components/ChessBoard';
+import { EvalBar } from '@/components/EvalBar';
 import { ENDGAMES } from '@/data/endgames';
 import {
   countPieces,
@@ -27,6 +32,7 @@ import {
   mirrorFen,
   mirrorOverlays,
 } from '@/lib/fenUtils';
+import { useStockfishEval } from '@/lib/stockfish';
 import {
   evaluateUserMove,
   fetchTablebase,
@@ -47,18 +53,14 @@ import type {
   SquareHighlight,
 } from '@/types/chess';
 
-interface MoveLogEntry {
-  san: string;
-  by: 'user' | 'engine';
-  severity?: 'good' | 'blunder' | 'neutral';
-  fenAfter: string;
-  lastMove: [Key, Key];
-}
+const SF_STORAGE_KEY = 'chesspatterns:sf-bar';
 
-interface Snapshot {
+interface EndgameFrame {
   fen: string;
   lastMove?: [Key, Key];
-  log: MoveLogEntry[];
+  san?: string;
+  by?: 'user' | 'engine';
+  severity?: 'good' | 'blunder' | 'neutral';
   feedback: MoveFeedback | null;
 }
 
@@ -130,18 +132,41 @@ export function EndgameLab({ initialSlug, onSelectSlug }: EndgameLabProps = {}) 
     [activeEndgame.overlays, mirrored]
   );
 
-  const [currentFen, setCurrentFen] = useState<string>(initialEndgame.fen);
+  const [frames, setFrames] = useState<EndgameFrame[]>(() => [
+    { fen: initialEndgame.fen, feedback: null },
+  ]);
+  const [cursor, setCursor] = useState(0);
   const [orientation, setOrientation] = useState<BoardOrientation>(
     initialEndgame.userColor === 'w' ? 'white' : 'black'
   );
-  const [lastMove, setLastMove] = useState<[Key, Key] | undefined>(undefined);
   const [enabledOverlays, setEnabledOverlays] = useState<Record<string, boolean>>(() =>
     makeDefaultEnabledMap(initialEndgame)
   );
-  const [moveLog, setMoveLog] = useState<MoveLogEntry[]>([]);
-  const [history, setHistory] = useState<Snapshot[]>([]);
   const [linkCopied, setLinkCopied] = useState(false);
   const [showKeyMove, setShowKeyMove] = useState(false);
+
+  // Stockfish Evaluation Bar toggle (persisted)
+  const [showEvalBar, setShowEvalBar] = useState(true);
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(SF_STORAGE_KEY);
+      if (saved === '0') setShowEvalBar(false);
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
+
+  const handleToggleEvalBar = useCallback(() => {
+    setShowEvalBar((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(SF_STORAGE_KEY, next ? '1' : '0');
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
+  }, []);
 
   // Tablebase state
   const [tbEval, setTbEval] = useState<TablebaseResponse | null>(null);
@@ -150,13 +175,19 @@ export function EndgameLab({ initialSlug, onSelectSlug }: EndgameLabProps = {}) 
   const [tbFromCache, setTbFromCache] = useState(false);
   const [cooldownSeconds, setCooldownSeconds] = useState(0);
   const [engineThinking, setEngineThinking] = useState(false);
-  const [feedback, setFeedback] = useState<MoveFeedback | null>(null);
   const [hintArrow, setHintArrow] = useState<BoardArrow | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
   const replyTimerRef = useRef<number | null>(null);
   const debounceTimerRef = useRef<number | null>(null);
   const reqSeqRef = useRef(0);
+
+  const activeFrame = frames[cursor] ?? frames[0];
+  const currentFen = activeFrame.fen;
+  const lastMove = activeFrame.lastMove;
+  const feedback = activeFrame.feedback;
+
+  const { evaluation } = useStockfishEval(currentFen, showEvalBar);
 
   // Live 1s countdown for HTTP 429 cooldown
   useEffect(() => {
@@ -249,12 +280,9 @@ export function EndgameLab({ initialSlug, onSelectSlug }: EndgameLabProps = {}) 
         : 'w'
       : activeEndgame.userColor;
 
-    setCurrentFen(initialFen);
+    setFrames([{ fen: initialFen, feedback: null }]);
+    setCursor(0);
     setOrientation(initialColor === 'w' ? 'white' : 'black');
-    setLastMove(undefined);
-    setMoveLog([]);
-    setHistory([]);
-    setFeedback(null);
     setHintArrow(null);
     setShowKeyMove(false);
     setEnabledOverlays(makeDefaultEnabledMap(activeEndgame));
@@ -264,6 +292,62 @@ export function EndgameLab({ initialSlug, onSelectSlug }: EndgameLabProps = {}) 
       cancelPendingAsync();
     };
   }, [activeEndgame, mirrored, cancelPendingAsync, loadPositionTablebase]);
+
+  const jumpToFrame = useCallback(
+    (targetIdx: number) => {
+      const clamped = Math.max(0, Math.min(frames.length - 1, targetIdx));
+      if (clamped === cursor) return;
+      cancelPendingAsync();
+      setCursor(clamped);
+      setHintArrow(null);
+      const targetFrame = frames[clamped];
+      if (targetFrame) {
+        void loadPositionTablebase(targetFrame.fen);
+      }
+    },
+    [frames, cursor, cancelPendingAsync, loadPositionTablebase]
+  );
+
+  const canStepBack = cursor > 0;
+  const canStepForward = cursor < frames.length - 1;
+  const goStart = useCallback(() => jumpToFrame(0), [jumpToFrame]);
+  const goBack = useCallback(() => jumpToFrame(cursor - 1), [jumpToFrame, cursor]);
+  const goForward = useCallback(() => jumpToFrame(cursor + 1), [jumpToFrame, cursor]);
+  const goEnd = useCallback(
+    () => jumpToFrame(frames.length - 1),
+    [jumpToFrame, frames.length]
+  );
+
+  // Keyboard arrow navigation (Left/Right/Home/End) ignoring text inputs
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        goBack();
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        goForward();
+      } else if (e.key === 'Home') {
+        e.preventDefault();
+        goStart();
+      } else if (e.key === 'End') {
+        e.preventDefault();
+        goEnd();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [goBack, goForward, goStart, goEnd]);
 
   const chessState = useMemo(() => {
     try {
@@ -324,27 +408,11 @@ export function EndgameLab({ initialSlug, onSelectSlug }: EndgameLabProps = {}) 
 
   const handleReset = useCallback(() => {
     cancelPendingAsync();
-    setCurrentFen(startFen);
-    setLastMove(undefined);
-    setMoveLog([]);
-    setHistory([]);
-    setFeedback(null);
+    setFrames([{ fen: startFen, feedback: null }]);
+    setCursor(0);
     setHintArrow(null);
     void loadPositionTablebase(startFen);
   }, [cancelPendingAsync, startFen, loadPositionTablebase]);
-
-  const handleUndo = useCallback(() => {
-    if (history.length === 0) return;
-    cancelPendingAsync();
-    const prev = history[history.length - 1];
-    setHistory((h) => h.slice(0, -1));
-    setCurrentFen(prev.fen);
-    setLastMove(prev.lastMove);
-    setMoveLog(prev.log);
-    setFeedback(prev.feedback);
-    setHintArrow(null);
-    void loadPositionTablebase(prev.fen);
-  }, [history, cancelPendingAsync, loadPositionTablebase]);
 
   const handleHint = useCallback(() => {
     const best = tbEval?.moves?.[0];
@@ -363,13 +431,6 @@ export function EndgameLab({ initialSlug, onSelectSlug }: EndgameLabProps = {}) 
     async (orig: Key, dest: Key) => {
       if (engineThinking || tbLoading || chessState.isOver) return;
       if (chessState.turnShort !== activeUserColor) return;
-
-      const snapshot: Snapshot = {
-        fen: currentFen,
-        lastMove,
-        log: moveLog,
-        feedback,
-      };
 
       const prevEval = tbEval;
       let moveResult;
@@ -396,35 +457,44 @@ export function EndgameLab({ initialSlug, onSelectSlug }: EndgameLabProps = {}) 
       }
 
       setHintArrow(null);
-      setHistory((h) => [...h, snapshot]);
-      setCurrentFen(fenAfterUser);
-      setLastMove([orig, dest]);
 
-      const provisionalEntry: MoveLogEntry = {
+      const userFrame: EndgameFrame = {
+        fen: fenAfterUser,
+        lastMove: [orig, dest],
         san: moveResult.san,
         by: 'user',
-        fenAfter: fenAfterUser,
-        lastMove: [orig, dest],
+        feedback: null,
       };
-      const logWithUser = [...moveLog, provisionalEntry];
-      setMoveLog(logWithUser);
+      const baseFrames = frames.slice(0, cursor + 1);
+      const userFrameIdx = baseFrames.length;
+      const framesWithUser = [...baseFrames, userFrame];
+      setFrames(framesWithUser);
+      setCursor(userFrameIdx);
 
       // Check immediate game over after user's move
       const afterUserChess = new Chess(fenAfterUser);
       if (afterUserChess.isGameOver()) {
-        setFeedback({
+        const overFeedback: MoveFeedback = {
           severity: 'good',
-          beforeWDL: prevEval ? normalizeCategory(prevEval.category) : activeEndgame.expectedOutcome,
+          beforeWDL: prevEval
+            ? normalizeCategory(prevEval.category)
+            : activeEndgame.expectedOutcome,
           afterWDL: afterUserChess.isCheckmate() ? 'win' : 'draw',
           title: afterUserChess.isCheckmate() ? 'Checkmate! Victory!' : 'Game Drawn!',
           detail: 'Reset or click "Flip Colors" to test your understanding.',
           playedUci,
-        });
+        };
+        setFrames(
+          framesWithUser.map((f, idx) =>
+            idx === userFrameIdx
+              ? { ...f, severity: 'good', feedback: overFeedback }
+              : f
+          )
+        );
         setTbEval(null);
         return;
       }
 
-      // Query Lichess Tablebase for evaluation & computer reply
       if (countPieces(fenAfterUser) > 7) {
         setTbEval(null);
         return;
@@ -443,13 +513,15 @@ export function EndgameLab({ initialSlug, onSelectSlug }: EndgameLabProps = {}) 
         }
 
         let moveSeverity: 'good' | 'blunder' | 'neutral' = 'neutral';
+        let evalFeedback: MoveFeedback | null = null;
         if (prevEval) {
-          const evalFeedback = evaluateUserMove(prevEval, postEval, playedUci);
+          evalFeedback = evaluateUserMove(prevEval, postEval, playedUci);
           moveSeverity = evalFeedback.severity;
-          setFeedback(evalFeedback);
-          setMoveLog(
-            logWithUser.map((entry, idx) =>
-              idx === logWithUser.length - 1 ? { ...entry, severity: moveSeverity } : entry
+          setFrames((prev) =>
+            prev.map((f, idx) =>
+              idx === userFrameIdx
+                ? { ...f, severity: moveSeverity, feedback: evalFeedback }
+                : f
             )
           );
         }
@@ -481,17 +553,18 @@ export function EndgameLab({ initialSlug, onSelectSlug }: EndgameLabProps = {}) 
               return;
             }
             const fenAfterEngine = c2.fen();
-            setCurrentFen(fenAfterEngine);
-            setLastMove([from, to]);
-            setMoveLog((prev) => [
-              ...prev,
-              {
-                san: engineMove.san,
-                by: 'engine',
-                fenAfter: fenAfterEngine,
-                lastMove: [from, to],
-              },
-            ]);
+            const engineFrame: EndgameFrame = {
+              fen: fenAfterEngine,
+              lastMove: [from, to],
+              san: engineMove.san,
+              by: 'engine',
+              feedback: evalFeedback,
+            };
+            setFrames((prev) => {
+              const sliced = prev.slice(0, userFrameIdx + 1);
+              return [...sliced, engineFrame];
+            });
+            setCursor(userFrameIdx + 1);
 
             if (!c2.isGameOver()) {
               const nextEval = await fetchTablebase(fenAfterEngine, controller.signal);
@@ -529,9 +602,8 @@ export function EndgameLab({ initialSlug, onSelectSlug }: EndgameLabProps = {}) 
       chessState.turnShort,
       activeUserColor,
       currentFen,
-      lastMove,
-      moveLog,
-      feedback,
+      frames,
+      cursor,
       tbEval,
       activeEndgame.expectedOutcome,
     ]
@@ -573,6 +645,8 @@ export function EndgameLab({ initialSlug, onSelectSlug }: EndgameLabProps = {}) 
     !tbLoading &&
     !chessState.isOver &&
     chessState.turnShort === activeUserColor;
+
+  const moveChips = frames.slice(1);
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[248px_minmax(0,1fr)_360px] gap-5 items-start">
@@ -635,7 +709,7 @@ export function EndgameLab({ initialSlug, onSelectSlug }: EndgameLabProps = {}) 
         </div>
       </aside>
 
-      {/* CENTER: Board, Mirror Button, WDL Feedback */}
+      {/* CENTER: Board, EvalBar, Mirror Button, WDL Feedback */}
       <section className="min-w-0 flex flex-col items-center gap-3">
         <div className="w-full max-w-[540px] flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#151821] px-3.5 py-2.5">
           <div className="min-w-0">
@@ -661,18 +735,33 @@ export function EndgameLab({ initialSlug, onSelectSlug }: EndgameLabProps = {}) 
             <p className="text-xs text-slate-400">{activeEndgame.category}</p>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setMirrored((m) => !m)}
-            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
-              mirrored
-                ? 'border-violet-400/60 bg-violet-500/20 text-violet-200'
-                : 'border-white/15 bg-white/5 text-slate-200 hover:bg-white/10'
-            }`}
-          >
-            <Repeat className="h-3.5 w-3.5" />
-            Flip Colors / Test Understanding
-          </button>
+          <div className="flex items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              onClick={handleToggleEvalBar}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
+                showEvalBar
+                  ? 'border-sky-400/60 bg-sky-500/20 text-sky-200'
+                  : 'border-white/15 bg-white/5 text-slate-300 hover:bg-white/10'
+              }`}
+            >
+              <Activity className="h-3.5 w-3.5" />
+              Stockfish
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setMirrored((m) => !m)}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
+                mirrored
+                  ? 'border-violet-400/60 bg-violet-500/20 text-violet-200'
+                  : 'border-white/15 bg-white/5 text-slate-200 hover:bg-white/10'
+              }`}
+            >
+              <Repeat className="h-3.5 w-3.5" />
+              Flip Colors / Test Understanding
+            </button>
+          </div>
         </div>
 
         {/* Instant WDL / Move Feedback Banner */}
@@ -758,45 +847,85 @@ export function EndgameLab({ initialSlug, onSelectSlug }: EndgameLabProps = {}) 
           </div>
         </div>
 
-        <ChessBoard
-          fen={currentFen}
-          orientation={orientation}
-          turnColor={chessState.turnColor}
-          dests={chessState.dests}
-          movableColor={canMoveNow ? (activeUserColor === 'w' ? 'white' : 'black') : undefined}
-          lastMove={lastMove}
-          inCheck={chessState.inCheck}
-          arrows={combinedArrows}
-          highlights={combinedHighlights}
-          viewOnly={!canMoveNow}
-          onMove={handleUserMove}
-        />
+        {/* EvalBar + Board Row */}
+        <div className="w-full max-w-[540px] flex items-stretch gap-2">
+          {showEvalBar && <EvalBar evaluation={evaluation} orientation={orientation} />}
+          <ChessBoard
+            fen={currentFen}
+            orientation={orientation}
+            turnColor={chessState.turnColor}
+            dests={chessState.dests}
+            movableColor={canMoveNow ? (activeUserColor === 'w' ? 'white' : 'black') : undefined}
+            lastMove={lastMove}
+            inCheck={chessState.inCheck}
+            arrows={combinedArrows}
+            highlights={combinedHighlights}
+            viewOnly={!canMoveNow}
+            onMove={handleUserMove}
+            className="flex-1 min-w-0 max-w-none"
+          />
+        </div>
 
-        {/* Board Controls */}
+        {/* Board Controls & Navigation */}
         <div className="w-full max-w-[540px] flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
+            {/* Back / Forward Navigation Group */}
+            <div className="inline-flex items-center rounded-lg border border-white/10 bg-[#151821] p-0.5">
+              <button
+                type="button"
+                onClick={goStart}
+                disabled={!canStepBack}
+                title="Start (Home)"
+                aria-label="Go to start"
+                className="rounded-md p-1.5 text-slate-300 hover:bg-white/10 hover:text-white disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+              >
+                <ChevronsLeft className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={goBack}
+                disabled={!canStepBack}
+                title="Back (←)"
+                aria-label="Previous move"
+                className="rounded-md p-1.5 text-slate-300 hover:bg-white/10 hover:text-white disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+              >
+                <ChevronLeft className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={goForward}
+                disabled={!canStepForward}
+                title="Forward (→)"
+                aria-label="Next move"
+                className="rounded-md p-1.5 text-slate-300 hover:bg-white/10 hover:text-white disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+              >
+                <ChevronRight className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={goEnd}
+                disabled={!canStepForward}
+                title="Latest (End)"
+                aria-label="Go to latest move"
+                className="rounded-md p-1.5 text-slate-300 hover:bg-white/10 hover:text-white disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+              >
+                <ChevronsRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
+
             <button
               type="button"
               onClick={handleHint}
               disabled={!tbEval?.moves?.length || engineThinking || chessState.isOver}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/15 px-3 py-1.5 text-xs font-semibold text-amber-200 hover:bg-amber-500/25 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/15 px-2.5 py-1.5 text-xs font-semibold text-amber-200 hover:bg-amber-500/25 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
             >
               <Lightbulb className="h-3.5 w-3.5" />
               Hint
             </button>
             <button
               type="button"
-              onClick={handleUndo}
-              disabled={history.length === 0}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#151821] px-3 py-1.5 text-xs font-medium text-slate-300 hover:border-white/20 hover:text-white disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
-            >
-              <Undo2 className="h-3.5 w-3.5" />
-              Undo
-            </button>
-            <button
-              type="button"
               onClick={handleReset}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#151821] px-3 py-1.5 text-xs font-medium text-slate-300 hover:border-white/20 hover:text-white transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#151821] px-2.5 py-1.5 text-xs font-medium text-slate-300 hover:border-white/20 hover:text-white transition-colors cursor-pointer"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               Reset
@@ -804,7 +933,7 @@ export function EndgameLab({ initialSlug, onSelectSlug }: EndgameLabProps = {}) 
             <button
               type="button"
               onClick={() => setOrientation((o) => (o === 'white' ? 'black' : 'white'))}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#151821] px-3 py-1.5 text-xs font-medium text-slate-300 hover:border-white/20 hover:text-white transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#151821] px-2.5 py-1.5 text-xs font-medium text-slate-300 hover:border-white/20 hover:text-white transition-colors cursor-pointer"
             >
               <FlipVertical2 className="h-3.5 w-3.5" />
               Flip
@@ -812,14 +941,14 @@ export function EndgameLab({ initialSlug, onSelectSlug }: EndgameLabProps = {}) 
             <button
               type="button"
               onClick={handleCopyShareLink}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#151821] px-3 py-1.5 text-xs font-medium text-slate-300 hover:border-white/20 hover:text-white transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#151821] px-2.5 py-1.5 text-xs font-medium text-slate-300 hover:border-white/20 hover:text-white transition-colors cursor-pointer"
             >
               {linkCopied ? (
                 <Check className="h-3.5 w-3.5 text-emerald-400" />
               ) : (
                 <Link2 className="h-3.5 w-3.5" />
               )}
-              {linkCopied ? 'Link Copied' : 'Share'}
+              {linkCopied ? 'Copied' : 'Share'}
             </button>
           </div>
           <span className="font-mono text-[11px] text-slate-500">
@@ -936,32 +1065,55 @@ export function EndgameLab({ initialSlug, onSelectSlug }: EndgameLabProps = {}) 
           </div>
 
           <div>
-            <div className="mb-1.5 text-[11px] font-medium text-slate-500">Move Log</div>
-            {moveLog.length === 0 ? (
+            <div className="mb-1.5 flex items-center justify-between text-[11px] text-slate-500">
+              <span>Move Log</span>
+              {moveChips.length > 0 && <span>Use ← / → or click</span>}
+            </div>
+            {moveChips.length === 0 ? (
               <div className="rounded-lg border border-dashed border-white/10 bg-[#0f1115] px-3 py-3 text-center text-xs text-slate-500">
                 Play a move on the board to challenge the perfect Tablebase.
               </div>
             ) : (
               <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto rounded-lg border border-white/5 bg-[#0f1115] p-2">
-                {moveLog.map((m, idx) => (
-                  <span
-                    key={`${m.san}-${idx}`}
-                    className={`inline-flex items-center gap-1 rounded px-2 py-0.5 font-mono text-xs ${
-                      m.by === 'user'
-                        ? m.severity === 'blunder'
-                          ? 'bg-rose-500/20 text-rose-200 border border-rose-500/40'
-                          : m.severity === 'good'
-                            ? 'bg-emerald-500/20 text-emerald-200 border border-emerald-500/40'
-                            : 'bg-white/10 text-white'
-                        : 'bg-white/[0.04] text-slate-400'
-                    }`}
-                  >
-                    <span className="text-[10px] opacity-60">
-                      {m.by === 'user' ? 'You' : 'TB'}
-                    </span>
-                    {m.san}
-                  </span>
-                ))}
+                <button
+                  type="button"
+                  onClick={goStart}
+                  className={`rounded px-2 py-0.5 font-mono text-[11px] cursor-pointer transition-colors ${
+                    cursor === 0
+                      ? 'bg-sky-500/25 text-sky-200 border border-sky-400/50'
+                      : 'bg-white/[0.04] text-slate-400 hover:text-white'
+                  }`}
+                >
+                  Start
+                </button>
+                {moveChips.map((m, idx) => {
+                  const frameIdx = idx + 1;
+                  const isCurrent = frameIdx === cursor;
+                  const isFuture = frameIdx > cursor;
+                  return (
+                    <button
+                      key={`${m.san}-${frameIdx}`}
+                      type="button"
+                      onClick={() => jumpToFrame(frameIdx)}
+                      className={`inline-flex items-center gap-1 rounded px-2 py-0.5 font-mono text-xs cursor-pointer transition-all ${
+                        isCurrent ? 'ring-1 ring-white/70 ' : ''
+                      }${isFuture ? 'opacity-45 ' : ''}${
+                        m.by === 'user'
+                          ? m.severity === 'blunder'
+                            ? 'bg-rose-500/20 text-rose-200 border border-rose-500/40'
+                            : m.severity === 'good'
+                              ? 'bg-emerald-500/20 text-emerald-200 border border-emerald-500/40'
+                              : 'bg-white/10 text-white'
+                          : 'bg-white/[0.04] text-slate-400'
+                      }`}
+                    >
+                      <span className="text-[10px] opacity-60">
+                        {m.by === 'user' ? 'You' : 'TB'}
+                      </span>
+                      {m.san}
+                    </button>
+                  );
+                })}
               </div>
             )}
           </div>
