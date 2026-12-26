@@ -88,9 +88,10 @@ export function ChessBoard({
   }, [onMove]);
 
   const effectiveFen = skeletonMode ? toPawnSkeletonFen(fen) : fen;
-  const effectiveViewOnly = viewOnly || skeletonMode;
+  const interactive = !viewOnly && Boolean(movableColor);
 
-  // Initialize Chessground once on mount (drawable.visible MUST be passed here)
+  // Initialize Chessground once on mount with viewOnly: false permanently so
+  // DOM drag/click handlers never get dropped across mode transitions.
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
@@ -99,9 +100,9 @@ export function ChessBoard({
       fen: effectiveFen,
       orientation,
       turnColor,
-      lastMove: skeletonMode ? undefined : lastMove,
+      lastMove,
       check: skeletonMode ? false : inCheck,
-      viewOnly: effectiveViewOnly,
+      viewOnly: false,
       coordinates: true,
       animation: {
         enabled: true,
@@ -114,8 +115,8 @@ export function ChessBoard({
       },
       movable: {
         free: false,
-        color: effectiveViewOnly ? undefined : movableColor,
-        dests: effectiveViewOnly ? new Map() : dests,
+        color: interactive ? movableColor : undefined,
+        dests: interactive ? dests : new Map(),
         showDests: true,
         events: {
           after: (orig: Key, dest: Key) => {
@@ -124,11 +125,11 @@ export function ChessBoard({
         },
       },
       draggable: {
-        enabled: !effectiveViewOnly,
+        enabled: interactive,
         showGhost: true,
       },
       selectable: {
-        enabled: !effectiveViewOnly,
+        enabled: interactive,
       },
       drawable: {
         enabled: true,
@@ -157,9 +158,8 @@ export function ChessBoard({
       fen: effectiveFen,
       orientation,
       turnColor,
-      lastMove: skeletonMode ? undefined : lastMove,
+      lastMove,
       check: skeletonMode ? false : inCheck,
-      viewOnly: effectiveViewOnly,
       highlight: {
         lastMove: true,
         check: true,
@@ -167,8 +167,8 @@ export function ChessBoard({
       },
       movable: {
         free: false,
-        color: effectiveViewOnly ? undefined : movableColor,
-        dests: effectiveViewOnly ? new Map() : dests,
+        color: interactive ? movableColor : undefined,
+        dests: interactive ? dests : new Map(),
         showDests: true,
         events: {
           after: (orig: Key, dest: Key) => {
@@ -177,11 +177,11 @@ export function ChessBoard({
         },
       },
       draggable: {
-        enabled: !effectiveViewOnly,
+        enabled: interactive,
         showGhost: true,
       },
       selectable: {
-        enabled: !effectiveViewOnly,
+        enabled: interactive,
       },
     });
 
@@ -192,7 +192,7 @@ export function ChessBoard({
     turnColor,
     lastMove,
     inCheck,
-    effectiveViewOnly,
+    interactive,
     movableColor,
     dests,
     highlights,

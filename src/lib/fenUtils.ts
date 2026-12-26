@@ -1,4 +1,4 @@
-import type { Chess } from 'chess.js';
+import { Chess } from 'chess.js';
 import type { Key } from '@lichess-org/chessground/types';
 import type { EndgameOverlayLayer, SquareKey } from '@/types/chess';
 
@@ -161,4 +161,204 @@ export function normalizeFenInput(input: string): string {
     return `${parts[0]} w - - 0 1`;
   }
   return trimmed;
+}
+
+const BOARD_FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'] as const;
+
+function parsePawnBoard(skeletonFen: string): Map<Key, 'w' | 'b'> {
+  const placement = skeletonFen.trim().split(/\s+/)[0] ?? '';
+  const ranks = placement.split('/');
+  const board = new Map<Key, 'w' | 'b'>();
+  if (ranks.length !== 8) return board;
+
+  for (let r = 0; r < 8; r += 1) {
+    const rankNum = 8 - r;
+    const rankStr = ranks[r] ?? '';
+    let fileIdx = 0;
+    for (const ch of rankStr) {
+      if (/[1-8]/.test(ch)) {
+        fileIdx += Number(ch);
+      } else if (ch === 'P' || ch === 'p') {
+        const file = BOARD_FILES[fileIdx];
+        if (file) {
+          board.set(`${file}${rankNum}` as Key, ch === 'P' ? 'w' : 'b');
+        }
+        fileIdx += 1;
+      } else if (/[kqrnbKQRNB]/.test(ch)) {
+        fileIdx += 1;
+      }
+    }
+  }
+  return board;
+}
+
+function serializePawnBoard(board: Map<Key, 'w' | 'b'>): string {
+  const ranks: string[] = [];
+  for (let rankNum = 8; rankNum >= 1; rankNum -= 1) {
+    let row = '';
+    let empty = 0;
+    for (let f = 0; f < 8; f += 1) {
+      const sq = `${BOARD_FILES[f]}${rankNum}` as Key;
+      const color = board.get(sq);
+      if (!color) {
+        empty += 1;
+      } else {
+        if (empty > 0) {
+          row += String(empty);
+          empty = 0;
+        }
+        row += color === 'w' ? 'P' : 'p';
+      }
+    }
+    if (empty > 0) row += String(empty);
+    ranks.push(row || '8');
+  }
+  return ranks.join('/');
+}
+
+/**
+ * Generates legal pawn moves (1-square push, 2-square push from home rank,
+ * and diagonal captures) for BOTH White and Black pawns in Skeleton Mode.
+ */
+export function getPawnSkeletonDests(skeletonFen: string): Map<Key, Key[]> {
+  const board = parsePawnBoard(skeletonFen);
+  const dests = new Map<Key, Key[]>();
+
+  for (const [sq, color] of board.entries()) {
+    const fileIdx = BOARD_FILES.indexOf(sq[0] as (typeof BOARD_FILES)[number]);
+    const rank = Number(sq[1]);
+    if (fileIdx === -1 || Number.isNaN(rank)) continue;
+
+    const dir = color === 'w' ? 1 : -1;
+    const homeRank = color === 'w' ? 2 : 7;
+    const enemy = color === 'w' ? 'b' : 'w';
+    const nextRank = rank + dir;
+    if (nextRank < 1 || nextRank > 8) continue;
+
+    const targets: Key[] = [];
+    const oneAhead = `${BOARD_FILES[fileIdx]}${nextRank}` as Key;
+    if (!board.has(oneAhead)) {
+      targets.push(oneAhead);
+      if (rank === homeRank) {
+        const twoAhead = `${BOARD_FILES[fileIdx]}${rank + 2 * dir}` as Key;
+        if (!board.has(twoAhead)) {
+          targets.push(twoAhead);
+        }
+      }
+    }
+
+    for (const df of [-1, 1]) {
+      const cf = fileIdx + df;
+      if (cf < 0 || cf > 7) continue;
+      const capSq = `${BOARD_FILES[cf]}${nextRank}` as Key;
+      if (board.get(capSq) === enemy) {
+        targets.push(capSq);
+      }
+    }
+
+    if (targets.length > 0) {
+      dests.set(sq, targets);
+    }
+  }
+
+  return dests;
+}
+
+/**
+ * Applies a pawn push or capture directly on a pawn-only skeleton placement string.
+ */
+export function applyPawnSkeletonMove(
+  skeletonFen: string,
+  orig: Key,
+  dest: Key
+): { fen: string; notation: string; captured: boolean } | null {
+  const dests = getPawnSkeletonDests(skeletonFen);
+  const legal = dests.get(orig);
+  if (!legal || !legal.includes(dest)) return null;
+
+  const board = parsePawnBoard(skeletonFen);
+  const mover = board.get(orig);
+  if (!mover) return null;
+
+  const captured = board.has(dest);
+  board.delete(orig);
+  board.set(dest, mover);
+
+  return {
+    fen: serializePawnBoard(board),
+    captured,
+    notation: captured ? `${orig[0]}x${dest}` : dest,
+  };
+}
+
+function swapFenActiveTurn(fen: string): string {
+  const parts = normalizeFenInput(fen).split(' ');
+  if (parts.length < 2) return fen;
+  parts[1] = parts[1] === 'w' ? 'b' : 'w';
+  if (parts.length >= 4) parts[3] = '-';
+  return parts.join(' ');
+}
+
+/**
+ * Builds legal move destinations for BOTH White and Black so users can freely
+ * experiment with either side's pawn breaks and plans without waiting for turns.
+ */
+export function getBothSidesLegalDests(fen: string): Map<Key, Key[]> {
+  const dests = new Map<Key, Key[]>();
+  try {
+    const active = new Chess(fen);
+    const activeDests = getLegalDests(active);
+    for (const [k, v] of activeDests.entries()) {
+      dests.set(k, [...v]);
+    }
+    if (active.inCheck()) {
+      return dests;
+    }
+
+    const otherFen = swapFenActiveTurn(fen);
+    const other = new Chess(otherFen);
+    if (!other.inCheck()) {
+      const otherDests = getLegalDests(other);
+      for (const [k, v] of otherDests.entries()) {
+        if (!dests.has(k)) {
+          dests.set(k, [...v]);
+        }
+      }
+    }
+  } catch {
+    return dests;
+  }
+  return dests;
+}
+
+/**
+ * Applies a legal move for either side in Free Try mode by switching the active
+ * turn token if the user drags/clicks a piece belonging to the waiting side.
+ */
+export function applyFlexibleMove(
+  fen: string,
+  orig: Key,
+  dest: Key
+): { fen: string; san: string } | null {
+  try {
+    const active = new Chess(fen);
+    const piece = active.get(orig as Parameters<Chess['get']>[0]);
+    if (!piece) return null;
+
+    const chess = piece.color === active.turn() ? active : new Chess(swapFenActiveTurn(fen));
+    const isPromotion =
+      piece.type === 'p' &&
+      ((piece.color === 'w' && dest[1] === '8') ||
+        (piece.color === 'b' && dest[1] === '1'));
+
+    const move = chess.move({
+      from: orig,
+      to: dest,
+      ...(isPromotion ? { promotion: 'q' } : {}),
+    });
+    if (!move) return null;
+    return { fen: chess.fen(), san: move.san };
+  } catch {
+    return null;
+  }
 }

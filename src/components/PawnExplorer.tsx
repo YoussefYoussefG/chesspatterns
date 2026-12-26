@@ -11,15 +11,24 @@ import {
   EyeOff,
   FlipVertical2,
   Layers,
+  Move,
   RotateCcw,
   ScanSearch,
   Sparkles,
   Target,
+  Undo2,
   X,
 } from 'lucide-react';
 import { ChessBoard } from '@/components/ChessBoard';
 import { EXAMPLE_DETECTOR_FENS, PAWN_STRUCTURES } from '@/data/pawnStructures';
-import { getLegalDests } from '@/lib/fenUtils';
+import {
+  applyFlexibleMove,
+  applyPawnSkeletonMove,
+  getBothSidesLegalDests,
+  getLegalDests,
+  getPawnSkeletonDests,
+  toPawnSkeletonFen,
+} from '@/lib/fenUtils';
 import { detectPawnStructure, type DetectionResult } from '@/lib/pawnDetector';
 import type {
   BoardArrow,
@@ -38,15 +47,28 @@ function groupByCategory(structures: PawnStructure[]) {
   return Array.from(map.entries());
 }
 
+interface MoveSnapshot {
+  san: string;
+  fenBefore: string;
+  skeletonFenBefore: string;
+  lastMoveBefore?: [Key, Key];
+  inSkeleton: boolean;
+}
+
 export function PawnExplorer() {
   const grouped = useMemo(() => groupByCategory(PAWN_STRUCTURES), []);
   const [selectedId, setSelectedId] = useState<string>(PAWN_STRUCTURES[0].id);
   const [currentFen, setCurrentFen] = useState<string>(PAWN_STRUCTURES[0].fen);
+  const [skeletonFen, setSkeletonFen] = useState<string>(() =>
+    toPawnSkeletonFen(PAWN_STRUCTURES[0].fen)
+  );
   const [customLabel, setCustomLabel] = useState<string | null>(null);
   const [isCustomPawnOnly, setIsCustomPawnOnly] = useState(false);
   const [orientation, setOrientation] = useState<BoardOrientation>('white');
   const [skeletonMode, setSkeletonMode] = useState(false);
+  const [tryMode, setTryMode] = useState<'free' | 'turns'>('free');
   const [lastMove, setLastMove] = useState<[Key, Key] | undefined>(undefined);
+  const [moveHistory, setMoveHistory] = useState<MoveSnapshot[]>([]);
   const [copied, setCopied] = useState(false);
 
   // Layer toggles
@@ -63,41 +85,111 @@ export function PawnExplorer() {
     [selectedId]
   );
 
+  const boardFen = skeletonMode || isCustomPawnOnly ? skeletonFen : currentFen;
+
   const chessState = useMemo(() => {
-    if (isCustomPawnOnly) {
-      return { chess: null, dests: new Map<Key, Key[]>(), turn: 'white' as const, check: false };
+    if (skeletonMode || isCustomPawnOnly) {
+      return {
+        dests: getPawnSkeletonDests(skeletonFen),
+        turn: 'white' as const,
+        check: false,
+      };
     }
     try {
       const c = new Chess(currentFen);
       return {
-        chess: c,
-        dests: getLegalDests(c),
+        dests: tryMode === 'free' ? getBothSidesLegalDests(currentFen) : getLegalDests(c),
         turn: c.turn() === 'w' ? ('white' as const) : ('black' as const),
         check: c.inCheck(),
       };
     } catch {
-      return { chess: null, dests: new Map<Key, Key[]>(), turn: 'white' as const, check: false };
+      return {
+        dests: new Map<Key, Key[]>(),
+        turn: 'white' as const,
+        check: false,
+      };
     }
-  }, [currentFen, isCustomPawnOnly]);
+  }, [currentFen, skeletonFen, skeletonMode, isCustomPawnOnly, tryMode]);
 
   const handleSelectStructure = useCallback((structure: PawnStructure) => {
     setSelectedId(structure.id);
     setCurrentFen(structure.fen);
+    setSkeletonFen(toPawnSkeletonFen(structure.fen));
     setCustomLabel(null);
     setIsCustomPawnOnly(false);
     setLastMove(undefined);
+    setMoveHistory([]);
   }, []);
 
   const handleReset = useCallback(() => {
     setCurrentFen(activeStructure.fen);
+    setSkeletonFen(toPawnSkeletonFen(activeStructure.fen));
     setCustomLabel(null);
     setIsCustomPawnOnly(false);
     setLastMove(undefined);
+    setMoveHistory([]);
   }, [activeStructure.fen]);
+
+  const handleToggleSkeletonMode = useCallback(() => {
+    setSkeletonMode((prev) => {
+      const next = !prev;
+      if (next && !isCustomPawnOnly) {
+        setSkeletonFen(toPawnSkeletonFen(currentFen));
+      }
+      return next;
+    });
+  }, [currentFen, isCustomPawnOnly]);
+
+  const handleUndo = useCallback(() => {
+    setMoveHistory((prev) => {
+      if (prev.length === 0) return prev;
+      const last = prev[prev.length - 1];
+      setCurrentFen(last.fenBefore);
+      setSkeletonFen(last.skeletonFenBefore);
+      setLastMove(last.lastMoveBefore);
+      return prev.slice(0, -1);
+    });
+  }, []);
 
   const handleMove = useCallback(
     (orig: Key, dest: Key) => {
-      if (isCustomPawnOnly) return;
+      if (skeletonMode || isCustomPawnOnly) {
+        const result = applyPawnSkeletonMove(skeletonFen, orig, dest);
+        if (!result) return;
+        setMoveHistory((prev) => [
+          ...prev,
+          {
+            san: result.notation,
+            fenBefore: currentFen,
+            skeletonFenBefore: skeletonFen,
+            lastMoveBefore: lastMove,
+            inSkeleton: true,
+          },
+        ]);
+        setSkeletonFen(result.fen);
+        setLastMove([orig, dest]);
+        return;
+      }
+
+      if (tryMode === 'free') {
+        const result = applyFlexibleMove(currentFen, orig, dest);
+        if (!result) return;
+        setMoveHistory((prev) => [
+          ...prev,
+          {
+            san: result.san,
+            fenBefore: currentFen,
+            skeletonFenBefore: skeletonFen,
+            lastMoveBefore: lastMove,
+            inSkeleton: false,
+          },
+        ]);
+        setCurrentFen(result.fen);
+        setSkeletonFen(toPawnSkeletonFen(result.fen));
+        setLastMove([orig, dest]);
+        return;
+      }
+
       try {
         const c = new Chess(currentFen);
         const piece = c.get(orig as Parameters<Chess['get']>[0]);
@@ -111,25 +203,37 @@ export function PawnExplorer() {
           ...(isPromotion ? { promotion: 'q' } : {}),
         });
         if (move) {
-          setCurrentFen(c.fen());
+          const nextFen = c.fen();
+          setMoveHistory((prev) => [
+            ...prev,
+            {
+              san: move.san,
+              fenBefore: currentFen,
+              skeletonFenBefore: skeletonFen,
+              lastMoveBefore: lastMove,
+              inSkeleton: false,
+            },
+          ]);
+          setCurrentFen(nextFen);
+          setSkeletonFen(toPawnSkeletonFen(nextFen));
           setLastMove([orig, dest]);
         }
       } catch {
         // Ignore illegal move attempts gracefully
       }
     },
-    [currentFen, isCustomPawnOnly]
+    [currentFen, skeletonFen, skeletonMode, isCustomPawnOnly, tryMode, lastMove]
   );
 
   const handleCopyFen = useCallback(async () => {
     try {
-      await navigator.clipboard.writeText(currentFen);
+      await navigator.clipboard.writeText(boardFen);
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1500);
     } catch {
       // Clipboard API may be blocked in some contexts
     }
-  }, [currentFen]);
+  }, [boardFen]);
 
   const runDetection = useCallback((input: string) => {
     setFenInput(input);
@@ -139,16 +243,19 @@ export function PawnExplorer() {
 
   const handleViewDetectedOnBoard = useCallback(() => {
     if (!detection?.valid || !detection.bestMatch || !detection.normalizedFen) return;
-    setSelectedId(detection.bestMatch.structure.id);
-    setCurrentFen(
+    const nextFull =
       detection.isPawnOnlyInput && detection.skeletonFen
         ? detection.skeletonFen
-        : detection.normalizedFen
-    );
+        : detection.normalizedFen;
+    const nextSkel = detection.skeletonFen ?? toPawnSkeletonFen(nextFull);
+    setSelectedId(detection.bestMatch.structure.id);
+    setCurrentFen(nextFull);
+    setSkeletonFen(nextSkel);
     setIsCustomPawnOnly(Boolean(detection.isPawnOnlyInput));
     setSkeletonMode(true);
     setCustomLabel(`Detected FEN (${detection.bestMatch.confidence}% match)`);
     setLastMove(undefined);
+    setMoveHistory([]);
   }, [detection]);
 
   const handleOpenCanonical = useCallback(() => {
@@ -249,7 +356,7 @@ export function PawnExplorer() {
 
           <button
             type="button"
-            onClick={() => setSkeletonMode((prev) => !prev)}
+            onClick={handleToggleSkeletonMode}
             className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
               skeletonMode
                 ? 'border-emerald-400/60 bg-emerald-500/20 text-emerald-200 shadow-sm shadow-emerald-950/50'
@@ -261,24 +368,96 @@ export function PawnExplorer() {
           </button>
         </div>
 
+        {/* Interactive Move Sandbox Banner */}
+        <div className="w-full max-w-[540px] flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/10 bg-[#151821] px-3 py-2 text-xs">
+          <div className="flex items-center gap-2 min-w-0 flex-1">
+            <Move className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+            {moveHistory.length === 0 ? (
+              <span className="text-slate-300 truncate">
+                {skeletonMode || isCustomPawnOnly
+                  ? 'Skeleton Sandbox — drag or click any White or Black pawn to test breaks'
+                  : tryMode === 'free'
+                    ? 'Free Try — drag or click any White or Black pawn/piece'
+                    : `Turn Mode — ${chessState.turn === 'white' ? 'White' : 'Black'} to move`}
+              </span>
+            ) : (
+              <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
+                <span className="text-[11px] text-slate-500 mr-1 shrink-0">Moves:</span>
+                {moveHistory.slice(-8).map((m, idx) => (
+                  <span
+                    key={`${m.san}-${idx}`}
+                    className={`rounded px-1.5 py-0.5 font-mono text-[11px] shrink-0 ${
+                      m.inSkeleton
+                        ? 'bg-emerald-500/15 text-emerald-200 border border-emerald-500/30'
+                        : 'bg-white/10 text-slate-200'
+                    }`}
+                  >
+                    {m.san}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {!skeletonMode && !isCustomPawnOnly && (
+            <div className="inline-flex shrink-0 rounded-md border border-white/10 bg-[#0f1115] p-0.5">
+              <button
+                type="button"
+                onClick={() => setTryMode('free')}
+                className={`rounded px-2 py-0.5 text-[11px] font-medium transition-colors cursor-pointer ${
+                  tryMode === 'free'
+                    ? 'bg-emerald-500/20 text-emerald-200'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                Free Try
+              </button>
+              <button
+                type="button"
+                onClick={() => setTryMode('turns')}
+                className={`rounded px-2 py-0.5 text-[11px] font-medium transition-colors cursor-pointer ${
+                  tryMode === 'turns'
+                    ? 'bg-sky-500/20 text-sky-200'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                Turns
+              </button>
+            </div>
+          )}
+        </div>
+
         <ChessBoard
-          fen={currentFen}
+          fen={boardFen}
           skeletonMode={skeletonMode}
           orientation={orientation}
           turnColor={chessState.turn}
           dests={chessState.dests}
-          movableColor={skeletonMode || isCustomPawnOnly ? undefined : 'both'}
+          movableColor={
+            skeletonMode || isCustomPawnOnly || tryMode === 'free'
+              ? 'both'
+              : chessState.turn
+          }
           lastMove={lastMove}
           inCheck={chessState.check}
           arrows={arrows}
           highlights={highlights}
-          viewOnly={skeletonMode || isCustomPawnOnly}
+          viewOnly={false}
           onMove={handleMove}
         />
 
         {/* Board Actions & Legend */}
         <div className="w-full max-w-[540px] flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleUndo}
+              disabled={moveHistory.length === 0}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#151821] px-3 py-1.5 text-xs font-medium text-slate-300 hover:border-white/20 hover:text-white disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+            >
+              <Undo2 className="h-3.5 w-3.5" />
+              Undo
+            </button>
             <button
               type="button"
               onClick={() => setOrientation((o) => (o === 'white' ? 'black' : 'white'))}
