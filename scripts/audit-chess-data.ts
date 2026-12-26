@@ -1,7 +1,7 @@
 import { Chess, validateFen } from 'chess.js';
 import { EXAMPLE_DETECTOR_FENS, PAWN_STRUCTURES } from '../src/data/pawnStructures';
 import { ENDGAMES } from '../src/data/endgames';
-import { mirrorFen, mirrorOverlays, mirrorSquare } from '../src/lib/fenUtils';
+import { mirrorFen, mirrorOverlays, mirrorSquare, toPawnSkeletonFen } from '../src/lib/fenUtils';
 import { detectPawnStructure } from '../src/lib/pawnDetector';
 
 const SQUARE_RE = /^[a-h][1-8]$/;
@@ -45,24 +45,38 @@ for (const s of PAWN_STRUCTURES) {
     `[${s.id}] Normal detectPawnStructure failed (got ${normalDet.bestMatch?.displayName} @ ${normalDet.bestMatch?.confidence}%, reversed=${normalDet.bestMatch?.reversed})`
   );
 
-  // Reversed detection
+  // Reversed detection (handle self-symmetric skeletons like Symmetrical English)
   const revFen = mirrorFen(s.fen);
   const revValid = validateFen(revFen);
   assert(revValid.ok, `[${s.id}] Mirrored FEN invalid: ${revValid.error ?? 'unknown'}`);
 
+  const isSelfSymmetric = toPawnSkeletonFen(s.fen) === toPawnSkeletonFen(revFen);
   const revDet = detectPawnStructure(revFen);
-  assert(
-    revDet.valid &&
-      revDet.bestMatch?.structure.id === s.id &&
-      revDet.bestMatch.confidence === 100 &&
-      revDet.bestMatch.reversed === true &&
-      revDet.bestMatch.displayName.startsWith('Reversed '),
-    `[${s.id}] Reversed detectPawnStructure failed (got ${revDet.bestMatch?.displayName} @ ${revDet.bestMatch?.confidence}%, reversed=${revDet.bestMatch?.reversed})`
-  );
 
-  console.log(
-    `  OK  ${s.id.padEnd(15)} | FEN OK | Arrows/Outposts OK | Normal 100% | Reversed "${revDet.bestMatch?.displayName}" 100%`
-  );
+  if (isSelfSymmetric) {
+    assert(
+      revDet.valid &&
+        revDet.bestMatch?.structure.id === s.id &&
+        revDet.bestMatch.confidence === 100 &&
+        revDet.bestMatch.reversed === false,
+      `[${s.id}] Self-symmetric detectPawnStructure failed (got ${revDet.bestMatch?.displayName} @ ${revDet.bestMatch?.confidence}%, reversed=${revDet.bestMatch?.reversed})`
+    );
+    console.log(
+      `  OK  ${s.id.padEnd(20)} | FEN OK | Arrows/Outposts OK | Normal 100% | Self-symmetric 100%`
+    );
+  } else {
+    assert(
+      revDet.valid &&
+        revDet.bestMatch?.structure.id === s.id &&
+        revDet.bestMatch.confidence === 100 &&
+        revDet.bestMatch.reversed === true &&
+        revDet.bestMatch.displayName.startsWith('Reversed '),
+      `[${s.id}] Reversed detectPawnStructure failed (got ${revDet.bestMatch?.displayName} @ ${revDet.bestMatch?.confidence}%, reversed=${revDet.bestMatch?.reversed})`
+    );
+    console.log(
+      `  OK  ${s.id.padEnd(20)} | FEN OK | Arrows/Outposts OK | Normal 100% | Reversed "${revDet.bestMatch?.displayName}" 100%`
+    );
+  }
 }
 
 // 2. Audit Example Detector FENs

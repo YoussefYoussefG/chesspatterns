@@ -60,6 +60,7 @@ export interface PawnStructure {
     white: string[];
     black: string[];
   };
+  keyOpenings?: string[];
 }
 
 export interface EndgameOverlayLayer {

@@ -311,7 +311,7 @@ export function PawnExplorer({ initialSlug, onSelectSlug }: PawnExplorerProps = 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[248px_minmax(0,1fr)_360px] gap-5 items-start">
       {/* LEFT SIDEBAR: Categorized Pawn Structures */}
-      <aside className="min-w-0 rounded-xl border border-white/10 bg-[#151821] p-3 lg:col-span-2 xl:col-span-1 xl:sticky xl:top-20">
+      <aside className="min-w-0 rounded-xl border border-white/10 bg-[#151821] p-3 lg:col-span-2 xl:col-span-1 xl:sticky xl:top-20 xl:max-h-[calc(100vh-6rem)] xl:overflow-y-auto">
         <div className="mb-3 flex items-center justify-between px-2">
           <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
             Pawn Structures
@@ -746,6 +746,21 @@ export function PawnExplorer({ initialSlug, onSelectSlug }: PawnExplorerProps = 
               <p className="text-xs leading-relaxed text-slate-300">
                 {activeStructure.summary}
               </p>
+              {activeStructure.keyOpenings && activeStructure.keyOpenings.length > 0 && (
+                <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                  <span className="text-[10px] font-medium uppercase tracking-wider text-slate-500">
+                    Openings:
+                  </span>
+                  {activeStructure.keyOpenings.map((opening) => (
+                    <span
+                      key={opening}
+                      className="rounded-md border border-white/10 bg-white/[0.03] px-2 py-0.5 text-[10px] text-slate-300"
+                    >
+                      {opening}
+                    </span>
+                  ))}
+                </div>
+              )}
             </div>
 
             <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/[0.04] p-3">
