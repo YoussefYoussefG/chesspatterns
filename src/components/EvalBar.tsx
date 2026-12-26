@@ -4,22 +4,33 @@ import React from 'react';
 import {
   evalToWhitePercent,
   formatEvalScore,
-  type StockfishEval,
+  useStockfishEval,
 } from '@/lib/stockfish';
 import type { BoardOrientation } from '@/types/chess';
 
 interface EvalBarProps {
-  evaluation: StockfishEval | null;
+  fen: string | null;
+  enabled: boolean;
   orientation?: BoardOrientation;
   disabledReason?: string;
 }
 
 export function EvalBar({
-  evaluation,
+  fen,
+  enabled,
   orientation = 'white',
   disabledReason,
 }: EvalBarProps) {
   const isDisabled = Boolean(disabledReason);
+  const { evaluation } = useStockfishEval(
+    isDisabled ? null : fen,
+    enabled && !isDisabled
+  );
+
+  if (!enabled) {
+    return null;
+  }
+
   const whitePct = isDisabled ? 50 : evalToWhitePercent(evaluation);
   const scoreLabel = isDisabled ? '—' : formatEvalScore(evaluation);
   const whiteAhead = whitePct >= 50;
@@ -58,14 +69,14 @@ export function EvalBar({
 
       {/* Score readout */}
       <div
-        className={`pointer-events-none absolute inset-x-0 flex justify-center px-0.5 text-[9px] sm:text-[10px] font-mono font-bold leading-none ${
+        className={`pointer-events-none absolute inset-x-0 flex justify-center px-0.5 text-[8px] sm:text-[9px] tracking-tighter font-mono font-bold leading-none ${
           labelAtTop ? 'top-1.5' : 'bottom-1.5'
         } ${
           isDisabled
             ? 'text-slate-400'
             : labelOnLightBg
               ? 'text-[#0f1115]'
-              : 'text-[#e6ecf2]'
+              : 'text-[#e6edf3]'
         }`}
       >
         {scoreLabel}

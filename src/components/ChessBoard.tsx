@@ -64,7 +64,7 @@ function buildAutoShapes(arrows?: BoardArrow[]): DrawShape[] {
   }));
 }
 
-export function ChessBoard({
+export const ChessBoard = React.memo(function ChessBoard({
   fen,
   skeletonMode = false,
   orientation = 'white',
@@ -81,6 +81,7 @@ export function ChessBoard({
 }: ChessBoardProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const apiRef = useRef<Api | null>(null);
+  const prevFenRef = useRef<string | null>(null);
   const onMoveRef = useRef<ChessBoardProps['onMove']>(onMove);
 
   useEffect(() => {
@@ -141,10 +142,12 @@ export function ChessBoard({
     });
 
     apiRef.current = api;
+    prevFenRef.current = effectiveFen;
 
     return () => {
       api.destroy();
       apiRef.current = null;
+      prevFenRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -154,8 +157,11 @@ export function ChessBoard({
     const api = apiRef.current;
     if (!api) return;
 
+    const fenChanged = prevFenRef.current !== effectiveFen;
+    prevFenRef.current = effectiveFen;
+
     api.set({
-      fen: effectiveFen,
+      ...(fenChanged ? { fen: effectiveFen } : {}),
       orientation,
       turnColor,
       lastMove,
@@ -202,7 +208,9 @@ export function ChessBoard({
 
   return (
     <div
-      className={`cg-host touch-none select-none relative aspect-square w-full max-w-[540px] rounded-xl overflow-hidden border border-white/10 bg-[#151821] shadow-2xl shadow-black/60 ${className}`}
+      className={`cg-host box-border touch-none select-none relative aspect-square w-full rounded-xl overflow-hidden border border-white/10 bg-[#151821] shadow-2xl shadow-black/60 ${
+        className || 'max-w-[504px]'
+      }`}
     >
       <div ref={containerRef} className="w-full h-full" />
       {skeletonMode && (
@@ -213,4 +221,4 @@ export function ChessBoard({
       )}
     </div>
   );
-}
+});

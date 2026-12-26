@@ -36,7 +36,6 @@ import {
   toPawnSkeletonFen,
 } from '@/lib/fenUtils';
 import { detectPawnStructure, type DetectionResult } from '@/lib/pawnDetector';
-import { useStockfishEval } from '@/lib/stockfish';
 import type {
   BoardArrow,
   BoardOrientation,
@@ -182,10 +181,6 @@ export function PawnExplorer({ initialSlug, onSelectSlug }: PawnExplorerProps = 
     isCustomPawnOnly || activeFrame.inSkeleton
       ? 'Pawn-only sandbox (no Kings)'
       : undefined;
-  const { evaluation } = useStockfishEval(
-    evalDisabledReason ? null : currentFen,
-    showEvalBar && !evalDisabledReason
-  );
 
   const chessState = useMemo(() => {
     if (skeletonMode || isCustomPawnOnly) {
@@ -449,22 +444,22 @@ export function PawnExplorer({ initialSlug, onSelectSlug }: PawnExplorerProps = 
 
       {/* CENTER: Board, EvalBar & Quick Toolbar */}
       <section className="min-w-0 flex flex-col items-center gap-3">
-        <div className="w-full max-w-[540px] flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#151821] px-3.5 py-2.5">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2 flex-wrap">
+        <div className="w-full max-w-[540px] min-h-[64px] flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#151821] px-3.5 py-2.5">
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2 min-w-0">
               <h1 className="text-base font-semibold text-white truncate">
                 {activeStructure.name}
               </h1>
               {customLabel && (
-                <span className="rounded-full border border-sky-400/30 bg-sky-500/10 px-2 py-0.5 text-[11px] font-medium text-sky-300">
+                <span className="shrink-0 rounded-full border border-sky-400/30 bg-sky-500/10 px-2 py-0.5 text-[11px] font-medium text-sky-300">
                   {customLabel}
                 </span>
               )}
             </div>
-            <p className="text-xs text-slate-400">{activeStructure.category}</p>
+            <p className="text-xs text-slate-400 truncate">{activeStructure.category}</p>
           </div>
 
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={handleToggleEvalBar}
@@ -493,8 +488,8 @@ export function PawnExplorer({ initialSlug, onSelectSlug }: PawnExplorerProps = 
           </div>
         </div>
 
-        {/* Interactive Move Sandbox Banner */}
-        <div className="w-full max-w-[540px] flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/10 bg-[#151821] px-3 py-2 text-xs">
+        {/* Interactive Move Sandbox Banner (fixed height to prevent board shifts) */}
+        <div className="w-full max-w-[540px] h-[40px] flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-[#151821] px-3 text-xs overflow-hidden">
           <div className="flex items-center gap-2 min-w-0 flex-1">
             <Move className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
             {moveChips.length === 0 ? (
@@ -506,7 +501,7 @@ export function PawnExplorer({ initialSlug, onSelectSlug }: PawnExplorerProps = 
                     : `Turn Mode — ${chessState.turn === 'white' ? 'White' : 'Black'} to move`}
               </span>
             ) : (
-              <div className="flex items-center gap-1 overflow-x-auto">
+              <div className="no-scrollbar flex items-center gap-1 overflow-x-auto">
                 <button
                   type="button"
                   onClick={goStart}
@@ -571,15 +566,14 @@ export function PawnExplorer({ initialSlug, onSelectSlug }: PawnExplorerProps = 
           )}
         </div>
 
-        {/* EvalBar + Board Row */}
-        <div className="w-full max-w-[540px] flex items-stretch gap-2">
-          {showEvalBar && (
-            <EvalBar
-              evaluation={evaluation}
-              orientation={orientation}
-              disabledReason={evalDisabledReason}
-            />
-          )}
+        {/* EvalBar + Board Row (stable board width on desktop regardless of bar toggle) */}
+        <div className="w-full max-w-[540px] flex items-stretch justify-center gap-2">
+          <EvalBar
+            fen={currentFen}
+            enabled={showEvalBar}
+            orientation={orientation}
+            disabledReason={evalDisabledReason}
+          />
           <ChessBoard
             fen={boardFen}
             skeletonMode={skeletonMode}
@@ -597,7 +591,7 @@ export function PawnExplorer({ initialSlug, onSelectSlug }: PawnExplorerProps = 
             highlights={highlights}
             viewOnly={false}
             onMove={handleMove}
-            className="flex-1 min-w-0 max-w-none"
+            className="flex-1 min-w-0 max-w-[504px]"
           />
         </div>
 

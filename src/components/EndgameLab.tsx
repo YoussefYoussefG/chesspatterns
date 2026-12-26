@@ -32,7 +32,6 @@ import {
   mirrorFen,
   mirrorOverlays,
 } from '@/lib/fenUtils';
-import { useStockfishEval } from '@/lib/stockfish';
 import {
   evaluateUserMove,
   fetchTablebase,
@@ -186,8 +185,6 @@ export function EndgameLab({ initialSlug, onSelectSlug }: EndgameLabProps = {}) 
   const currentFen = activeFrame.fen;
   const lastMove = activeFrame.lastMove;
   const feedback = activeFrame.feedback;
-
-  const { evaluation } = useStockfishEval(currentFen, showEvalBar);
 
   // Live 1s countdown for HTTP 429 cooldown
   useEffect(() => {
@@ -711,14 +708,17 @@ export function EndgameLab({ initialSlug, onSelectSlug }: EndgameLabProps = {}) 
 
       {/* CENTER: Board, EvalBar, Mirror Button, WDL Feedback */}
       <section className="min-w-0 flex flex-col items-center gap-3">
-        <div className="w-full max-w-[540px] flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#151821] px-3.5 py-2.5">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-base font-semibold text-white truncate">
-                {activeEndgame.name}
-              </h1>
+        <div className="w-full max-w-[540px] min-h-[68px] flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#151821] px-3.5 py-2.5">
+          <div className="min-w-0 flex-1">
+            <h1 className="text-base font-semibold text-white truncate">
+              {activeEndgame.name}
+            </h1>
+            <div className="mt-0.5 h-[20px] flex items-center gap-2 min-w-0 overflow-hidden">
+              <span className="text-xs text-slate-400 truncate">
+                {activeEndgame.category}
+              </span>
               <span
-                className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
                   activeEndgame.expectedOutcome === 'win'
                     ? 'bg-emerald-500/15 text-emerald-300'
                     : 'bg-sky-500/15 text-sky-300'
@@ -727,15 +727,14 @@ export function EndgameLab({ initialSlug, onSelectSlug }: EndgameLabProps = {}) 
                 {userGoalLabel}
               </span>
               {mirrored && (
-                <span className="rounded-full border border-violet-400/40 bg-violet-500/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-violet-200">
+                <span className="shrink-0 rounded-full border border-violet-400/40 bg-violet-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-violet-200">
                   Mirrored
                 </span>
               )}
             </div>
-            <p className="text-xs text-slate-400">{activeEndgame.category}</p>
           </div>
 
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={handleToggleEvalBar}
@@ -752,21 +751,22 @@ export function EndgameLab({ initialSlug, onSelectSlug }: EndgameLabProps = {}) 
             <button
               type="button"
               onClick={() => setMirrored((m) => !m)}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
+              title="Flip Colors / Test Understanding"
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
                 mirrored
                   ? 'border-violet-400/60 bg-violet-500/20 text-violet-200'
                   : 'border-white/15 bg-white/5 text-slate-200 hover:bg-white/10'
               }`}
             >
               <Repeat className="h-3.5 w-3.5" />
-              Flip Colors / Test Understanding
+              Flip Colors
             </button>
           </div>
         </div>
 
-        {/* Instant WDL / Move Feedback Banner */}
+        {/* Instant WDL / Move Feedback Banner (fixed height to prevent board shifts) */}
         <div
-          className={`w-full max-w-[540px] rounded-lg border px-3.5 py-2.5 text-xs flex items-start gap-2.5 transition-colors ${
+          className={`w-full max-w-[540px] h-[56px] rounded-lg border px-3.5 text-xs flex items-center gap-2.5 overflow-hidden transition-colors ${
             chessState.gameOverText
               ? 'border-amber-500/40 bg-amber-500/10 text-amber-200'
               : tbError
@@ -779,77 +779,81 @@ export function EndgameLab({ initialSlug, onSelectSlug }: EndgameLabProps = {}) 
           }`}
         >
           {tbLoading || engineThinking ? (
-            <Loader2 className="h-4 w-4 shrink-0 animate-spin text-sky-400 mt-0.5" />
+            <Loader2 className="h-4 w-4 shrink-0 animate-spin text-sky-400" />
           ) : chessState.gameOverText ? (
-            <Trophy className="h-4 w-4 shrink-0 text-amber-400 mt-0.5" />
+            <Trophy className="h-4 w-4 shrink-0 text-amber-400" />
           ) : tbError || feedback?.severity === 'blunder' ? (
-            <AlertTriangle className="h-4 w-4 shrink-0 text-rose-400 mt-0.5" />
+            <AlertTriangle className="h-4 w-4 shrink-0 text-rose-400" />
           ) : feedback?.severity === 'good' ? (
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400 mt-0.5" />
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
           ) : (
-            <Info className="h-4 w-4 shrink-0 text-sky-400 mt-0.5" />
+            <Info className="h-4 w-4 shrink-0 text-sky-400" />
           )}
 
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 flex-1 leading-tight">
             {chessState.gameOverText ? (
-              <div className="font-semibold">{chessState.gameOverText}</div>
+              <div className="font-semibold truncate">{chessState.gameOverText}</div>
             ) : cooldownSeconds > 0 ? (
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span>
-                  <span className="font-semibold">Rate limit cooldown ({cooldownSeconds}s): </span>
-                  Cached positions still work instantly.
-                </span>
+              <div className="truncate">
+                <span className="font-semibold">Rate limit cooldown ({cooldownSeconds}s): </span>
+                Cached positions still work instantly.
               </div>
             ) : tbError ? (
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
+              <div className="flex items-center justify-between gap-2 min-w-0">
+                <div className="truncate">
                   <span className="font-semibold">Tablebase notice: </span>
                   {tbError}
                 </div>
                 <button
                   type="button"
                   onClick={() => void loadPositionTablebase(currentFen)}
-                  className="rounded border border-rose-400/40 bg-rose-500/20 px-2 py-0.5 text-[11px] font-semibold text-rose-100 hover:bg-rose-500/30 cursor-pointer"
+                  className="shrink-0 rounded border border-rose-400/40 bg-rose-500/20 px-2 py-0.5 text-[11px] font-semibold text-rose-100 hover:bg-rose-500/30 cursor-pointer"
                 >
                   Retry
                 </button>
               </div>
             ) : engineThinking ? (
-              <div className="font-medium text-sky-200">
+              <div className="font-medium text-sky-200 truncate">
                 Tablebase computing best reply...
               </div>
             ) : feedback ? (
               <>
-                <div className="font-semibold">{feedback.title}</div>
-                <div className="text-[11px] opacity-85 mt-0.5">{feedback.detail}</div>
+                <div className="font-semibold truncate">{feedback.title}</div>
+                <div className="text-[11px] opacity-85 mt-0.5 truncate">{feedback.detail}</div>
               </>
             ) : tbLoading ? (
-              <div className="text-slate-400">Querying Lichess Tablebase...</div>
+              <div className="text-slate-400 truncate">Querying Lichess Tablebase...</div>
             ) : currentWDL ? (
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="font-medium">
+              <div className="flex items-center gap-2 min-w-0 overflow-hidden">
+                <span className="font-medium truncate">
                   Tablebase verdict ({chessState.turnShort === 'w' ? 'White' : 'Black'} to move):
                 </span>
                 <span
-                  className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${WDL_BADGE_CLASS[currentWDL]}`}
+                  className={`shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${WDL_BADGE_CLASS[currentWDL]}`}
                 >
                   {formatWDL(currentWDL)}
                 </span>
                 {tbEval?.dtz !== null && tbEval?.dtz !== undefined && tbEval.dtz !== 0 && (
-                  <span className="font-mono text-[11px] text-slate-400">
+                  <span className="shrink-0 font-mono text-[11px] text-slate-400">
                     DTZ {Math.abs(tbEval.dtz)}
                   </span>
                 )}
               </div>
             ) : (
-              <div>Make a move as {activeUserColor === 'w' ? 'White' : 'Black'} to begin.</div>
+              <div className="truncate">
+                Make a move as {activeUserColor === 'w' ? 'White' : 'Black'} to begin.
+              </div>
             )}
           </div>
         </div>
 
-        {/* EvalBar + Board Row */}
-        <div className="w-full max-w-[540px] flex items-stretch gap-2">
-          {showEvalBar && <EvalBar evaluation={evaluation} orientation={orientation} />}
+        {/* EvalBar + Board Row (stable board width on desktop regardless of bar toggle) */}
+        <div className="w-full max-w-[540px] flex items-stretch justify-center gap-2">
+          <EvalBar
+            fen={currentFen}
+            enabled={showEvalBar}
+            orientation={orientation}
+          />
           <ChessBoard
             fen={currentFen}
             orientation={orientation}
@@ -862,7 +866,7 @@ export function EndgameLab({ initialSlug, onSelectSlug }: EndgameLabProps = {}) 
             highlights={combinedHighlights}
             viewOnly={!canMoveNow}
             onMove={handleUserMove}
-            className="flex-1 min-w-0 max-w-none"
+            className="flex-1 min-w-0 max-w-[504px]"
           />
         </div>
 
