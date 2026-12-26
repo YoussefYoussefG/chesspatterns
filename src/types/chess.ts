@@ -73,10 +73,24 @@ export interface EndgameOverlayLayer {
   arrows?: BoardArrow[];
 }
 
+export type EndgameCategory =
+  | 'Basic Endings'
+  | 'Knight vs. Pawn'
+  | 'Queen vs. Pawn'
+  | 'Rook vs. Pawn'
+  | 'Rook vs. Two Pawns'
+  | 'Same-Coloured Bishops'
+  | 'Bishop vs. Knight'
+  | 'Opposite-Coloured Bishops'
+  | 'Rook + Pawn vs. Rook'
+  | 'Rook + Two Pawns vs. Rook'
+  | 'Pawn Endings'
+  | 'Other Material Relations';
+
 export interface EndgamePosition {
   id: string;
   name: string;
-  category: 'King & Pawn' | 'Rook Endgames' | 'Minor Pieces';
+  category: EndgameCategory;
   difficulty: 'Fundamental' | 'Intermediate' | 'Essential Technique';
   fen: string;
   userColor: PieceColor;
