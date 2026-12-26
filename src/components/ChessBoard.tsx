@@ -202,7 +202,7 @@ export function ChessBoard({
 
   return (
     <div
-      className={`cg-host relative aspect-square w-full max-w-[540px] rounded-xl overflow-hidden border border-white/10 bg-[#151821] shadow-2xl shadow-black/60 ${className}`}
+      className={`cg-host touch-none select-none relative aspect-square w-full max-w-[540px] rounded-xl overflow-hidden border border-white/10 bg-[#151821] shadow-2xl shadow-black/60 ${className}`}
     >
       <div ref={containerRef} className="w-full h-full" />
       {skeletonMode && (

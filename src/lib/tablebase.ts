@@ -45,6 +45,90 @@ export interface MoveFeedback {
   bestMoveUci?: string;
 }
 
+const STORAGE_KEY = 'chesspatterns:tb-cache:v1';
+const MAX_CACHE_ENTRIES = 200;
+
+const memoryCache = new Map<string, TablebaseResponse>();
+const inFlight = new Map<string, Promise<TablebaseResponse | null>>();
+let storageLoaded = false;
+let cooldownUntilMs = 0;
+
+export class TablebaseRateLimitError extends Error {
+  readonly retryAfterSeconds: number;
+  readonly cooldownUntil: number;
+
+  constructor(retryAfterSeconds: number, cooldownUntil: number) {
+    super(
+      `Lichess Tablebase rate limit reached — cooling down for ${retryAfterSeconds}s.`
+    );
+    this.name = 'TablebaseRateLimitError';
+    this.retryAfterSeconds = retryAfterSeconds;
+    this.cooldownUntil = cooldownUntil;
+  }
+}
+
+/**
+ * Uses the first 4 FEN fields (placement, active color, castling, en passant)
+ * so repeated positions with different move counters hit the cache reliably.
+ */
+export function getPositionCacheKey(fen: string): string {
+  return fen.trim().split(/\s+/).slice(0, 4).join(' ');
+}
+
+function hydrateFromStorage() {
+  if (storageLoaded || typeof window === 'undefined') return;
+  storageLoaded = true;
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw) as Record<string, TablebaseResponse>;
+    for (const [key, value] of Object.entries(parsed)) {
+      if (value && typeof value.category === 'string') {
+        memoryCache.set(key, value);
+      }
+    }
+  } catch {
+    // Ignore corrupted storage or private-mode access errors
+  }
+}
+
+function persistToStorage() {
+  if (typeof window === 'undefined') return;
+  try {
+    const entries = Array.from(memoryCache.entries());
+    const trimmed =
+      entries.length > MAX_CACHE_ENTRIES
+        ? entries.slice(entries.length - MAX_CACHE_ENTRIES)
+        : entries;
+    const obj: Record<string, TablebaseResponse> = {};
+    for (const [k, v] of trimmed) {
+      obj[k] = v;
+    }
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(obj));
+  } catch {
+    // Ignore quota exceeded / private-mode storage failures
+  }
+}
+
+export function getTablebaseCooldownRemaining(): number {
+  const remainingMs = cooldownUntilMs - Date.now();
+  return remainingMs > 0 ? Math.ceil(remainingMs / 1000) : 0;
+}
+
+/**
+ * Synchronously checks in-memory and localStorage cache for a position.
+ */
+export function getCachedTablebase(fen: string): TablebaseResponse | null {
+  hydrateFromStorage();
+  const key = getPositionCacheKey(fen);
+  const hit = memoryCache.get(key);
+  if (!hit) return null;
+  // Refresh insertion order for lightweight LRU behavior
+  memoryCache.delete(key);
+  memoryCache.set(key, hit);
+  return hit;
+}
+
 export function normalizeCategory(cat: TablebaseCategory): NormalizedWDL {
   switch (cat) {
     case 'win':
@@ -71,8 +155,9 @@ export function formatWDL(wdl: NormalizedWDL): string {
 }
 
 /**
- * Fetches optimal Tablebase evaluation from Lichess public API for positions with <= 7 pieces.
- * Returns null if the position has more than 7 pieces.
+ * Fetches optimal Tablebase evaluation STRICTLY client-side from the Lichess
+ * public API for positions with <= 7 pieces. Uses two-tier cache (in-memory +
+ * localStorage), in-flight request deduplication, and HTTP 429 cooldown safety.
  */
 export async function fetchTablebase(
   fen: string,
@@ -82,21 +167,61 @@ export async function fetchTablebase(
     return null;
   }
 
-  const url = `https://tablebase.lichess.ovh/standard?fen=${encodeURIComponent(fen)}`;
-  const res = await fetch(url, {
-    method: 'GET',
-    headers: { Accept: 'application/json' },
-    signal,
-  });
-
-  if (!res.ok) {
-    if (res.status === 429) {
-      throw new Error('Tablebase rate limit reached. Please pause briefly and retry.');
-    }
-    throw new Error(`Tablebase API error (${res.status})`);
+  const cached = getCachedTablebase(fen);
+  if (cached) {
+    return cached;
   }
 
-  return (await res.json()) as TablebaseResponse;
+  const cooldownLeft = getTablebaseCooldownRemaining();
+  if (cooldownLeft > 0) {
+    throw new TablebaseRateLimitError(cooldownLeft, cooldownUntilMs);
+  }
+
+  const key = getPositionCacheKey(fen);
+  const existing = inFlight.get(key);
+  if (existing) {
+    return existing;
+  }
+
+  const url = `https://tablebase.lichess.ovh/standard?fen=${encodeURIComponent(fen)}`;
+
+  const request = (async () => {
+    try {
+      const res = await fetch(url, {
+        method: 'GET',
+        headers: { Accept: 'application/json' },
+        signal,
+      });
+
+      if (!res.ok) {
+        if (res.status === 429) {
+          const retryHeader = res.headers.get('Retry-After');
+          const parsedRetry = retryHeader ? Number(retryHeader) : NaN;
+          const retrySeconds =
+            Number.isFinite(parsedRetry) && parsedRetry > 0
+              ? Math.max(5, Math.min(60, Math.ceil(parsedRetry)))
+              : 15;
+          cooldownUntilMs = Date.now() + retrySeconds * 1000;
+          throw new TablebaseRateLimitError(retrySeconds, cooldownUntilMs);
+        }
+        throw new Error(`Tablebase API error (${res.status})`);
+      }
+
+      const data = (await res.json()) as TablebaseResponse;
+      memoryCache.set(key, data);
+      if (memoryCache.size > MAX_CACHE_ENTRIES) {
+        const oldestKey = memoryCache.keys().next().value;
+        if (oldestKey) memoryCache.delete(oldestKey);
+      }
+      persistToStorage();
+      return data;
+    } finally {
+      inFlight.delete(key);
+    }
+  })();
+
+  inFlight.set(key, request);
+  return request;
 }
 
 /**

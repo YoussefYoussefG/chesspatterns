@@ -33,6 +33,10 @@ body {
 }
 
 /* Chessground container sizing & high-contrast dark slate board theme */
+.cg-host {
+  touch-action: none;
+}
+
 .cg-host .cg-wrap {
   width: 100% !important;
   height: 100% !important;

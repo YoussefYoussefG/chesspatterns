@@ -241,4 +241,8 @@ export const EXAMPLE_DETECTOR_FENS: ExampleDetectorFen[] = [
     label: 'KID Mar del Plata',
     fen: 'r1bq1rk1/ppp3bp/2np2pn/3Pp3/2P1Pp2/2N2N2/PP2BPPP/R1BQ1RK1 w - - 0 10',
   },
+  {
+    label: 'Reversed IQP',
+    fen: 'r2q1rk1/pp3ppp/2nb1n2/3p4/6b1/2N1PN2/PP2BPPP/R1BQ1RK1 b - - 2 11',
+  },
 ];

@@ -6,10 +6,12 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "audit": "tsx scripts/audit-chess-data.ts"
   },
   "dependencies": {
     "@lichess-org/chessground": "^10.5.0",
+    "@vercel/analytics": "^2.0.1",
     "chess.js": "^1.4.0",
     "lucide-react": "^1.96.0",
     "next": "^16.5.3",
@@ -22,6 +24,7 @@
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "tailwindcss": "^4.3.5",
+    "tsx": "^4.23.16",
     "typescript": "^5.8.0"
   }
 }

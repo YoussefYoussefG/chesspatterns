@@ -11,6 +11,7 @@ import {
   EyeOff,
   FlipVertical2,
   Layers,
+  Link2,
   Move,
   RotateCcw,
   ScanSearch,
@@ -55,12 +56,21 @@ interface MoveSnapshot {
   inSkeleton: boolean;
 }
 
-export function PawnExplorer() {
+interface PawnExplorerProps {
+  initialSlug?: string;
+  onSelectSlug?: (slug: string) => void;
+}
+
+export function PawnExplorer({ initialSlug, onSelectSlug }: PawnExplorerProps = {}) {
   const grouped = useMemo(() => groupByCategory(PAWN_STRUCTURES), []);
-  const [selectedId, setSelectedId] = useState<string>(PAWN_STRUCTURES[0].id);
-  const [currentFen, setCurrentFen] = useState<string>(PAWN_STRUCTURES[0].fen);
+  const initialStructure = useMemo(
+    () => PAWN_STRUCTURES.find((s) => s.id === initialSlug) ?? PAWN_STRUCTURES[0],
+    [initialSlug]
+  );
+  const [selectedId, setSelectedId] = useState<string>(initialStructure.id);
+  const [currentFen, setCurrentFen] = useState<string>(initialStructure.fen);
   const [skeletonFen, setSkeletonFen] = useState<string>(() =>
-    toPawnSkeletonFen(PAWN_STRUCTURES[0].fen)
+    toPawnSkeletonFen(initialStructure.fen)
   );
   const [customLabel, setCustomLabel] = useState<string | null>(null);
   const [isCustomPawnOnly, setIsCustomPawnOnly] = useState(false);
@@ -70,6 +80,7 @@ export function PawnExplorer() {
   const [lastMove, setLastMove] = useState<[Key, Key] | undefined>(undefined);
   const [moveHistory, setMoveHistory] = useState<MoveSnapshot[]>([]);
   const [copied, setCopied] = useState(false);
+  const [linkCopied, setLinkCopied] = useState(false);
 
   // Layer toggles
   const [showBreaks, setShowBreaks] = useState(true);
@@ -111,15 +122,30 @@ export function PawnExplorer() {
     }
   }, [currentFen, skeletonFen, skeletonMode, isCustomPawnOnly, tryMode]);
 
-  const handleSelectStructure = useCallback((structure: PawnStructure) => {
-    setSelectedId(structure.id);
-    setCurrentFen(structure.fen);
-    setSkeletonFen(toPawnSkeletonFen(structure.fen));
-    setCustomLabel(null);
-    setIsCustomPawnOnly(false);
-    setLastMove(undefined);
-    setMoveHistory([]);
-  }, []);
+  const handleSelectStructure = useCallback(
+    (structure: PawnStructure) => {
+      setSelectedId(structure.id);
+      setCurrentFen(structure.fen);
+      setSkeletonFen(toPawnSkeletonFen(structure.fen));
+      setCustomLabel(null);
+      setIsCustomPawnOnly(false);
+      setLastMove(undefined);
+      setMoveHistory([]);
+      onSelectSlug?.(structure.id);
+    },
+    [onSelectSlug]
+  );
+
+  const handleCopyShareLink = useCallback(async () => {
+    try {
+      const url = `${window.location.origin}/structures/${activeStructure.id}`;
+      await navigator.clipboard.writeText(url);
+      setLinkCopied(true);
+      window.setTimeout(() => setLinkCopied(false), 1500);
+    } catch {
+      // Clipboard API may be blocked in some contexts
+    }
+  }, [activeStructure.id]);
 
   const handleReset = useCallback(() => {
     setCurrentFen(activeStructure.fen);
@@ -285,7 +311,7 @@ export function PawnExplorer() {
   return (
     <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[248px_minmax(0,1fr)_360px] gap-5 items-start">
       {/* LEFT SIDEBAR: Categorized Pawn Structures */}
-      <aside className="rounded-xl border border-white/10 bg-[#151821] p-3 lg:col-span-2 xl:col-span-1 xl:sticky xl:top-20">
+      <aside className="min-w-0 rounded-xl border border-white/10 bg-[#151821] p-3 lg:col-span-2 xl:col-span-1 xl:sticky xl:top-20">
         <div className="mb-3 flex items-center justify-between px-2">
           <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
             Pawn Structures
@@ -338,7 +364,7 @@ export function PawnExplorer() {
       </aside>
 
       {/* CENTER: Board & Quick Toolbar */}
-      <section className="flex flex-col items-center gap-3">
+      <section className="min-w-0 flex flex-col items-center gap-3">
         <div className="w-full max-w-[540px] flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#151821] px-3.5 py-2.5">
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
@@ -448,7 +474,7 @@ export function PawnExplorer() {
 
         {/* Board Actions & Legend */}
         <div className="w-full max-w-[540px] flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={handleUndo}
@@ -486,6 +512,18 @@ export function PawnExplorer() {
               )}
               {copied ? 'Copied' : 'Copy FEN'}
             </button>
+            <button
+              type="button"
+              onClick={handleCopyShareLink}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#151821] px-3 py-1.5 text-xs font-medium text-slate-300 hover:border-white/20 hover:text-white transition-colors cursor-pointer"
+            >
+              {linkCopied ? (
+                <Check className="h-3.5 w-3.5 text-emerald-400" />
+              ) : (
+                <Link2 className="h-3.5 w-3.5" />
+              )}
+              {linkCopied ? 'Link Copied' : 'Share'}
+            </button>
           </div>
 
           <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-400">
@@ -506,7 +544,7 @@ export function PawnExplorer() {
       </section>
 
       {/* RIGHT PANEL: Layers, FEN Detector, Strategic Plans */}
-      <aside className="space-y-4">
+      <aside className="min-w-0 space-y-4">
         {/* Visual Layers */}
         <div className="rounded-xl border border-white/10 bg-[#151821] p-4">
           <div className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
@@ -623,8 +661,15 @@ export function PawnExplorer() {
                   <div className="text-[11px] uppercase tracking-wider text-emerald-400 font-semibold">
                     Closest Match
                   </div>
-                  <div className="text-sm font-semibold text-white">
-                    {detection.bestMatch.structure.name}
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-sm font-semibold text-white">
+                      {detection.bestMatch.displayName}
+                    </span>
+                    {detection.bestMatch.reversed && (
+                      <span className="rounded-full border border-violet-400/40 bg-violet-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-violet-200">
+                        Reversed
+                      </span>
+                    )}
                   </div>
                 </div>
                 <span className="rounded-full bg-emerald-500/20 px-2.5 py-0.5 font-mono text-xs font-bold text-emerald-300">
@@ -681,8 +726,8 @@ export function PawnExplorer() {
 
               <div className="border-t border-white/5 pt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-slate-500">
                 {detection.allMatches.slice(1, 4).map((m) => (
-                  <span key={m.structure.id}>
-                    {m.structure.shortName}:{' '}
+                  <span key={`${m.structure.id}-${m.reversed ? 'rev' : 'norm'}`}>
+                    {m.reversed ? `Rev. ${m.structure.shortName}` : m.structure.shortName}:{' '}
                     <span className="font-mono text-slate-400">{m.confidence}%</span>
                   </span>
                 ))}

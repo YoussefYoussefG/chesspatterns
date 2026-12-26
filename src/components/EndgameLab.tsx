@@ -5,12 +5,14 @@ import { Chess } from 'chess.js';
 import type { Key } from '@lichess-org/chessground/types';
 import {
   AlertTriangle,
+  Check,
   CheckCircle2,
   Cpu,
   FlipVertical2,
   Info,
   Layers,
   Lightbulb,
+  Link2,
   Loader2,
   Repeat,
   RotateCcw,
@@ -29,7 +31,10 @@ import {
   evaluateUserMove,
   fetchTablebase,
   formatWDL,
+  getCachedTablebase,
+  getTablebaseCooldownRemaining,
   normalizeCategory,
+  TablebaseRateLimitError,
   type MoveFeedback,
   type NormalizedWDL,
   type TablebaseResponse,
@@ -89,10 +94,20 @@ function makeDefaultEnabledMap(endgame: EndgamePosition): Record<string, boolean
   return map;
 }
 
-export function EndgameLab() {
+interface EndgameLabProps {
+  initialSlug?: string;
+  onSelectSlug?: (slug: string) => void;
+}
+
+export function EndgameLab({ initialSlug, onSelectSlug }: EndgameLabProps = {}) {
   const grouped = useMemo(() => groupEndgames(ENDGAMES), []);
 
-  const [selectedId, setSelectedId] = useState<string>(ENDGAMES[0].id);
+  const initialEndgame = useMemo(
+    () => ENDGAMES.find((e) => e.id === initialSlug) ?? ENDGAMES[0],
+    [initialSlug]
+  );
+
+  const [selectedId, setSelectedId] = useState<string>(initialEndgame.id);
   const [mirrored, setMirrored] = useState(false);
 
   const activeEndgame = useMemo(
@@ -115,29 +130,51 @@ export function EndgameLab() {
     [activeEndgame.overlays, mirrored]
   );
 
-  const [currentFen, setCurrentFen] = useState<string>(ENDGAMES[0].fen);
+  const [currentFen, setCurrentFen] = useState<string>(initialEndgame.fen);
   const [orientation, setOrientation] = useState<BoardOrientation>(
-    ENDGAMES[0].userColor === 'w' ? 'white' : 'black'
+    initialEndgame.userColor === 'w' ? 'white' : 'black'
   );
   const [lastMove, setLastMove] = useState<[Key, Key] | undefined>(undefined);
   const [enabledOverlays, setEnabledOverlays] = useState<Record<string, boolean>>(() =>
-    makeDefaultEnabledMap(ENDGAMES[0])
+    makeDefaultEnabledMap(initialEndgame)
   );
   const [moveLog, setMoveLog] = useState<MoveLogEntry[]>([]);
   const [history, setHistory] = useState<Snapshot[]>([]);
+  const [linkCopied, setLinkCopied] = useState(false);
 
   // Tablebase state
   const [tbEval, setTbEval] = useState<TablebaseResponse | null>(null);
   const [tbLoading, setTbLoading] = useState(false);
   const [tbError, setTbError] = useState<string | null>(null);
+  const [tbFromCache, setTbFromCache] = useState(false);
+  const [cooldownSeconds, setCooldownSeconds] = useState(0);
   const [engineThinking, setEngineThinking] = useState(false);
   const [feedback, setFeedback] = useState<MoveFeedback | null>(null);
   const [hintArrow, setHintArrow] = useState<BoardArrow | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
   const replyTimerRef = useRef<number | null>(null);
+  const debounceTimerRef = useRef<number | null>(null);
+  const reqSeqRef = useRef(0);
+
+  // Live 1s countdown for HTTP 429 cooldown
+  useEffect(() => {
+    if (cooldownSeconds <= 0) return;
+    const timer = window.setInterval(() => {
+      const remaining = getTablebaseCooldownRemaining();
+      setCooldownSeconds(remaining);
+      if (remaining <= 0) {
+        setTbError(null);
+      }
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [cooldownSeconds]);
 
   const cancelPendingAsync = useCallback(() => {
+    if (debounceTimerRef.current !== null) {
+      window.clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+    }
     if (abortRef.current) {
       abortRef.current.abort();
       abortRef.current = null;
@@ -150,28 +187,55 @@ export function EndgameLab() {
   }, []);
 
   const loadPositionTablebase = useCallback(async (fen: string) => {
+    if (debounceTimerRef.current !== null) {
+      window.clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+    }
     if (abortRef.current) {
       abortRef.current.abort();
     }
-    const controller = new AbortController();
-    abortRef.current = controller;
+
+    const seq = (reqSeqRef.current += 1);
+
+    // Serve cached positions immediately with zero debounce/spinner flicker
+    const cached = getCachedTablebase(fen);
+    if (cached) {
+      setTbEval(cached);
+      setTbFromCache(true);
+      setTbError(null);
+      setTbLoading(false);
+      return;
+    }
+
+    setTbFromCache(false);
     setTbLoading(true);
     setTbError(null);
 
-    try {
-      const data = await fetchTablebase(fen, controller.signal);
-      if (!controller.signal.aborted) {
-        setTbEval(data);
+    debounceTimerRef.current = window.setTimeout(async () => {
+      debounceTimerRef.current = null;
+      const controller = new AbortController();
+      abortRef.current = controller;
+
+      try {
+        const data = await fetchTablebase(fen, controller.signal);
+        if (!controller.signal.aborted && reqSeqRef.current === seq) {
+          setTbEval(data);
+          setTbLoading(false);
+        }
+      } catch (err) {
+        if (controller.signal.aborted || reqSeqRef.current !== seq) return;
         setTbLoading(false);
+        setTbEval(null);
+        if (err instanceof TablebaseRateLimitError) {
+          setCooldownSeconds(err.retryAfterSeconds);
+          setTbError(err.message);
+        } else {
+          setTbError(
+            err instanceof Error ? err.message : 'Unable to reach Lichess Tablebase API.'
+          );
+        }
       }
-    } catch (err) {
-      if (controller.signal.aborted) return;
-      setTbLoading(false);
-      setTbEval(null);
-      setTbError(
-        err instanceof Error ? err.message : 'Unable to reach Lichess Tablebase API.'
-      );
-    }
+    }, 150);
   }, []);
 
   // Reset board whenever selected endgame or mirror mode changes
@@ -236,10 +300,25 @@ export function EndgameLab() {
     }
   }, [currentFen]);
 
-  const handleSelectEndgame = useCallback((endgame: EndgamePosition) => {
-    setMirrored(false);
-    setSelectedId(endgame.id);
-  }, []);
+  const handleSelectEndgame = useCallback(
+    (endgame: EndgamePosition) => {
+      setMirrored(false);
+      setSelectedId(endgame.id);
+      onSelectSlug?.(endgame.id);
+    },
+    [onSelectSlug]
+  );
+
+  const handleCopyShareLink = useCallback(async () => {
+    try {
+      const url = `${window.location.origin}/endgames/${activeEndgame.id}`;
+      await navigator.clipboard.writeText(url);
+      setLinkCopied(true);
+      window.setTimeout(() => setLinkCopied(false), 1500);
+    } catch {
+      // Clipboard API may be blocked in some contexts
+    }
+  }, [activeEndgame.id]);
 
   const handleReset = useCallback(() => {
     cancelPendingAsync();
@@ -431,9 +510,14 @@ export function EndgameLab() {
       } catch (err) {
         if (controller.signal.aborted) return;
         setEngineThinking(false);
-        setTbError(
-          err instanceof Error ? err.message : 'Unable to reach Lichess Tablebase API.'
-        );
+        if (err instanceof TablebaseRateLimitError) {
+          setCooldownSeconds(err.retryAfterSeconds);
+          setTbError(err.message);
+        } else {
+          setTbError(
+            err instanceof Error ? err.message : 'Unable to reach Lichess Tablebase API.'
+          );
+        }
       }
     },
     [
@@ -491,7 +575,7 @@ export function EndgameLab() {
   return (
     <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[248px_minmax(0,1fr)_360px] gap-5 items-start">
       {/* LEFT SIDEBAR: Classic Theoretical Endgames */}
-      <aside className="rounded-xl border border-white/10 bg-[#151821] p-3 lg:col-span-2 xl:col-span-1 xl:sticky xl:top-20">
+      <aside className="min-w-0 rounded-xl border border-white/10 bg-[#151821] p-3 lg:col-span-2 xl:col-span-1 xl:sticky xl:top-20">
         <div className="mb-3 flex items-center justify-between px-2">
           <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
             Endgame Library
@@ -550,7 +634,7 @@ export function EndgameLab() {
       </aside>
 
       {/* CENTER: Board, Mirror Button, WDL Feedback */}
-      <section className="flex flex-col items-center gap-3">
+      <section className="min-w-0 flex flex-col items-center gap-3">
         <div className="w-full max-w-[540px] flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#151821] px-3.5 py-2.5">
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
@@ -618,10 +702,26 @@ export function EndgameLab() {
           <div className="min-w-0 flex-1">
             {chessState.gameOverText ? (
               <div className="font-semibold">{chessState.gameOverText}</div>
+            ) : cooldownSeconds > 0 ? (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span>
+                  <span className="font-semibold">Rate limit cooldown ({cooldownSeconds}s): </span>
+                  Cached positions still work instantly.
+                </span>
+              </div>
             ) : tbError ? (
-              <div>
-                <span className="font-semibold">Tablebase offline: </span>
-                {tbError}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span className="font-semibold">Tablebase notice: </span>
+                  {tbError}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void loadPositionTablebase(currentFen)}
+                  className="rounded border border-rose-400/40 bg-rose-500/20 px-2 py-0.5 text-[11px] font-semibold text-rose-100 hover:bg-rose-500/30 cursor-pointer"
+                >
+                  Retry
+                </button>
               </div>
             ) : engineThinking ? (
               <div className="font-medium text-sky-200">
@@ -672,7 +772,7 @@ export function EndgameLab() {
 
         {/* Board Controls */}
         <div className="w-full max-w-[540px] flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={handleHint}
@@ -707,6 +807,18 @@ export function EndgameLab() {
               <FlipVertical2 className="h-3.5 w-3.5" />
               Flip
             </button>
+            <button
+              type="button"
+              onClick={handleCopyShareLink}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#151821] px-3 py-1.5 text-xs font-medium text-slate-300 hover:border-white/20 hover:text-white transition-colors cursor-pointer"
+            >
+              {linkCopied ? (
+                <Check className="h-3.5 w-3.5 text-emerald-400" />
+              ) : (
+                <Link2 className="h-3.5 w-3.5" />
+              )}
+              {linkCopied ? 'Link Copied' : 'Share'}
+            </button>
           </div>
           <span className="font-mono text-[11px] text-slate-500">
             {piecesOnBoard} / 7 pieces
@@ -715,7 +827,7 @@ export function EndgameLab() {
       </section>
 
       {/* RIGHT PANEL: Visual Overlays, Tablebase Status & Move Log, Principles */}
-      <aside className="space-y-4">
+      <aside className="min-w-0 space-y-4">
         {/* Visual Overlays */}
         <div className="rounded-xl border border-white/10 bg-[#151821] p-4">
           <div className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
@@ -774,15 +886,30 @@ export function EndgameLab() {
               <Cpu className="h-3.5 w-3.5 text-sky-400" />
               Lichess Tablebase
             </div>
-            <span
-              className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                piecesOnBoard <= 7 && !tbError
-                  ? 'bg-emerald-500/15 text-emerald-300'
-                  : 'bg-rose-500/15 text-rose-300'
-              }`}
-            >
-              {piecesOnBoard <= 7 ? (tbError ? 'Offline' : 'Active') : '> 7 Pieces'}
-            </span>
+            <div className="flex items-center gap-1.5">
+              {tbFromCache && piecesOnBoard <= 7 && !tbError && (
+                <span className="rounded-full border border-sky-500/30 bg-sky-500/10 px-2 py-0.5 text-[10px] font-semibold text-sky-300">
+                  Cached
+                </span>
+              )}
+              <span
+                className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                  piecesOnBoard <= 7 && !tbError
+                    ? 'bg-emerald-500/15 text-emerald-300'
+                    : cooldownSeconds > 0
+                      ? 'bg-amber-500/15 text-amber-300'
+                      : 'bg-rose-500/15 text-rose-300'
+                }`}
+              >
+                {piecesOnBoard <= 7
+                  ? cooldownSeconds > 0
+                    ? `Cooldown ${cooldownSeconds}s`
+                    : tbError
+                      ? 'Offline'
+                      : 'Active'
+                  : '> 7 Pieces'}
+              </span>
+            </div>
           </div>
 
           <div className="grid grid-cols-3 gap-2 text-center">
