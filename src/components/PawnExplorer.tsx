@@ -23,9 +23,12 @@ import {
   Sparkles,
   Target,
   X,
+  Zap,
 } from 'lucide-react';
 import { ChessBoard } from '@/components/ChessBoard';
 import { EvalBar } from '@/components/EvalBar';
+import { useTraining } from '@/context/TrainingContext';
+import { isItemDue } from '@/lib/spacedRepetition';
 import { EXAMPLE_DETECTOR_FENS, PAWN_STRUCTURES } from '@/data/pawnStructures';
 import {
   applyFlexibleMove,
@@ -66,9 +69,21 @@ interface ExplorerFrame {
 interface PawnExplorerProps {
   initialSlug?: string;
   onSelectSlug?: (slug: string) => void;
+  onStartDrill?: (module: 'pawns' | 'endgames', slug: string) => void;
 }
 
-export function PawnExplorer({ initialSlug, onSelectSlug }: PawnExplorerProps = {}) {
+export function PawnExplorer({
+  initialSlug,
+  onSelectSlug,
+  onStartDrill,
+}: PawnExplorerProps = {}) {
+  const {
+    pawnMasteredCount,
+    getItemMastery,
+    getItemProgress,
+    recordAttempt,
+  } = useTraining();
+  const [studiedFlash, setStudiedFlash] = useState(false);
   const grouped = useMemo(() => groupByCategory(PAWN_STRUCTURES), []);
   const initialStructure = useMemo(
     () => PAWN_STRUCTURES.find((s) => s.id === initialSlug) ?? PAWN_STRUCTURES[0],
@@ -391,13 +406,21 @@ export function PawnExplorer({ initialSlug, onSelectSlug }: PawnExplorerProps = 
     <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[248px_minmax(0,1fr)_360px] gap-5 items-start">
       {/* LEFT SIDEBAR: Categorized Pawn Structures */}
       <aside className="min-w-0 rounded-xl border border-white/10 bg-[#151821] p-3 lg:col-span-2 xl:col-span-1 xl:sticky xl:top-20 xl:max-h-[calc(100vh-6rem)] xl:overflow-y-auto">
-        <div className="mb-3 flex items-center justify-between px-2">
+        <div className="mb-2 flex items-center justify-between px-2">
           <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
             Pawn Structures
           </h2>
           <span className="rounded-full bg-white/5 px-2 py-0.5 text-[11px] font-medium text-slate-400">
-            {PAWN_STRUCTURES.length}
+            {pawnMasteredCount}/{PAWN_STRUCTURES.length}
           </span>
+        </div>
+        <div className="mb-3 px-2">
+          <div className="h-1 w-full overflow-hidden rounded-full bg-white/10">
+            <div
+              className="h-full rounded-full bg-emerald-400 transition-all duration-300"
+              style={{ width: `${Math.round((pawnMasteredCount / PAWN_STRUCTURES.length) * 100)}%` }}
+            />
+          </div>
         </div>
 
         <div className="space-y-4">
@@ -409,6 +432,9 @@ export function PawnExplorer({ initialSlug, onSelectSlug }: PawnExplorerProps = 
               <div className="space-y-1">
                 {items.map((item) => {
                   const active = item.id === activeStructure.id;
+                  const tier = getItemMastery('pawns', item.id);
+                  const prog = getItemProgress('pawns', item.id);
+                  const due = isItemDue(prog);
                   return (
                     <button
                       key={item.id}
@@ -424,11 +450,25 @@ export function PawnExplorer({ initialSlug, onSelectSlug }: PawnExplorerProps = 
                         <span className="text-sm font-medium leading-tight">
                           {item.shortName}
                         </span>
-                        <span
-                          className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                            active ? 'bg-emerald-400' : 'bg-slate-600'
-                          }`}
-                        />
+                        {tier === 'mastered' ? (
+                          <Check className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                        ) : due ? (
+                          <span
+                            title="Due for review"
+                            className="h-2 w-2 shrink-0 rounded-full bg-amber-400 animate-pulse"
+                          />
+                        ) : tier === 'practiced' ? (
+                          <span
+                            title="Practiced"
+                            className="h-2 w-2 shrink-0 rounded-full bg-sky-400"
+                          />
+                        ) : (
+                          <span
+                            className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                              active ? 'bg-emerald-400' : 'bg-slate-600'
+                            }`}
+                          />
+                        )}
                       </div>
                       <div className="mt-0.5 text-[11px] font-mono text-slate-500">
                         {item.ecoHint}
@@ -746,6 +786,30 @@ export function PawnExplorer({ initialSlug, onSelectSlug }: PawnExplorerProps = 
               <Sparkles className="h-3 w-3" />
               Key Plans
             </button>
+          </div>
+          <div className="mt-3 pt-3 border-t border-white/5 flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                recordAttempt('pawns', activeStructure.id, 3);
+                setStudiedFlash(true);
+                window.setTimeout(() => setStudiedFlash(false), 1400);
+              }}
+              className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/25 transition-colors cursor-pointer"
+            >
+              <Check className="h-3.5 w-3.5" />
+              {studiedFlash ? 'Logged (+25 XP)!' : 'Mark Studied'}
+            </button>
+            {onStartDrill && (
+              <button
+                type="button"
+                onClick={() => onStartDrill('pawns', activeStructure.id)}
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/15 px-3 py-1.5 text-xs font-semibold text-amber-200 hover:bg-amber-500/25 transition-colors cursor-pointer"
+              >
+                <Zap className="h-3.5 w-3.5" />
+                Drill This
+              </button>
+            )}
           </div>
         </div>
 

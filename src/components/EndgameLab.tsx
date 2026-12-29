@@ -22,10 +22,13 @@ import {
   Repeat,
   RotateCcw,
   Trophy,
+  Zap,
 } from 'lucide-react';
 import { ChessBoard } from '@/components/ChessBoard';
 import { EvalBar } from '@/components/EvalBar';
+import { useTraining } from '@/context/TrainingContext';
 import { ENDGAMES } from '@/data/endgames';
+import { isItemDue } from '@/lib/spacedRepetition';
 import {
   countPieces,
   getLegalDests,
@@ -98,9 +101,24 @@ function makeDefaultEnabledMap(endgame: EndgamePosition): Record<string, boolean
 interface EndgameLabProps {
   initialSlug?: string;
   onSelectSlug?: (slug: string) => void;
+  onStartDrill?: (module: 'pawns' | 'endgames', slug: string) => void;
 }
 
-export function EndgameLab({ initialSlug, onSelectSlug }: EndgameLabProps = {}) {
+export function EndgameLab({
+  initialSlug,
+  onSelectSlug,
+  onStartDrill,
+}: EndgameLabProps = {}) {
+  const {
+    endgameMasteredCount,
+    getItemMastery,
+    getItemProgress,
+    recordAttempt,
+  } = useTraining();
+  const [usedHintThisRun, setUsedHintThisRun] = useState(false);
+  const [hadBlunderThisRun, setHadBlunderThisRun] = useState(false);
+  const [loggedPracticeFlash, setLoggedPracticeFlash] = useState(false);
+  const autoLoggedRef = useRef(false);
   const grouped = useMemo(() => groupEndgames(ENDGAMES), []);
 
   const initialEndgame = useMemo(
@@ -282,6 +300,9 @@ export function EndgameLab({ initialSlug, onSelectSlug }: EndgameLabProps = {}) 
     setOrientation(initialColor === 'w' ? 'white' : 'black');
     setHintArrow(null);
     setShowKeyMove(false);
+    setUsedHintThisRun(false);
+    setHadBlunderThisRun(false);
+    autoLoggedRef.current = false;
     setEnabledOverlays(makeDefaultEnabledMap(activeEndgame));
     void loadPositionTablebase(initialFen);
 
@@ -408,6 +429,9 @@ export function EndgameLab({ initialSlug, onSelectSlug }: EndgameLabProps = {}) 
     setFrames([{ fen: startFen, feedback: null }]);
     setCursor(0);
     setHintArrow(null);
+    setUsedHintThisRun(false);
+    setHadBlunderThisRun(false);
+    autoLoggedRef.current = false;
     void loadPositionTablebase(startFen);
   }, [cancelPendingAsync, startFen, loadPositionTablebase]);
 
@@ -416,6 +440,7 @@ export function EndgameLab({ initialSlug, onSelectSlug }: EndgameLabProps = {}) 
     if (!best || best.uci.length < 4) return;
     const orig = best.uci.slice(0, 2) as Key;
     const dest = best.uci.slice(2, 4) as Key;
+    setUsedHintThisRun(true);
     setHintArrow({
       orig,
       dest,
@@ -489,11 +514,35 @@ export function EndgameLab({ initialSlug, onSelectSlug }: EndgameLabProps = {}) 
           )
         );
         setTbEval(null);
+        if (!autoLoggedRef.current) {
+          autoLoggedRef.current = true;
+          const achievedExpected =
+            activeEndgame.expectedOutcome === 'win'
+              ? afterUserChess.isCheckmate()
+              : !afterUserChess.isCheckmate();
+          recordAttempt(
+            'endgames',
+            activeEndgame.id,
+            !achievedExpected || hadBlunderThisRun ? 0 : usedHintThisRun ? 2 : 3
+          );
+        }
         return;
       }
 
       if (countPieces(fenAfterUser) > 7) {
         setTbEval(null);
+        if (!autoLoggedRef.current) {
+          autoLoggedRef.current = true;
+          const achievedExpected =
+            activeEndgame.expectedOutcome === 'win'
+              ? afterUserChess.isCheckmate()
+              : !afterUserChess.isCheckmate();
+          recordAttempt(
+            'endgames',
+            activeEndgame.id,
+            !achievedExpected || hadBlunderThisRun ? 0 : usedHintThisRun ? 2 : 3
+          );
+        }
         return;
       }
 
@@ -514,6 +563,9 @@ export function EndgameLab({ initialSlug, onSelectSlug }: EndgameLabProps = {}) 
         if (prevEval) {
           evalFeedback = evaluateUserMove(prevEval, postEval, playedUci);
           moveSeverity = evalFeedback.severity;
+          if (moveSeverity === 'blunder') {
+            setHadBlunderThisRun(true);
+          }
           setFrames((prev) =>
             prev.map((f, idx) =>
               idx === userFrameIdx
@@ -603,6 +655,10 @@ export function EndgameLab({ initialSlug, onSelectSlug }: EndgameLabProps = {}) 
       cursor,
       tbEval,
       activeEndgame.expectedOutcome,
+      activeEndgame.id,
+      recordAttempt,
+      hadBlunderThisRun,
+      usedHintThisRun,
     ]
   );
 
@@ -649,13 +705,21 @@ export function EndgameLab({ initialSlug, onSelectSlug }: EndgameLabProps = {}) 
     <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[248px_minmax(0,1fr)_360px] gap-5 items-start">
       {/* LEFT SIDEBAR: Classic Theoretical Endgames */}
       <aside className="min-w-0 rounded-xl border border-white/10 bg-[#151821] p-3 lg:col-span-2 xl:col-span-1 xl:sticky xl:top-20 xl:max-h-[calc(100vh-6rem)] xl:overflow-y-auto">
-        <div className="mb-3 flex items-center justify-between px-2">
+        <div className="mb-2 flex items-center justify-between px-2">
           <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
             Endgame Library
           </h2>
           <span className="rounded-full bg-white/5 px-2 py-0.5 text-[11px] font-medium text-slate-400">
-            {ENDGAMES.length}
+            {endgameMasteredCount}/{ENDGAMES.length}
           </span>
+        </div>
+        <div className="mb-3 px-2">
+          <div className="h-1 w-full overflow-hidden rounded-full bg-white/10">
+            <div
+              className="h-full rounded-full bg-sky-400 transition-all duration-300"
+              style={{ width: `${Math.round((endgameMasteredCount / ENDGAMES.length) * 100)}%` }}
+            />
+          </div>
         </div>
 
         <div className="space-y-4">
@@ -667,6 +731,9 @@ export function EndgameLab({ initialSlug, onSelectSlug }: EndgameLabProps = {}) 
               <div className="space-y-1">
                 {items.map((item) => {
                   const active = item.id === activeEndgame.id;
+                  const tier = getItemMastery('endgames', item.id);
+                  const prog = getItemProgress('endgames', item.id);
+                  const due = isItemDue(prog);
                   return (
                     <button
                       key={item.id}
@@ -682,6 +749,19 @@ export function EndgameLab({ initialSlug, onSelectSlug }: EndgameLabProps = {}) 
                         <span className="text-sm font-medium leading-tight">
                           {item.name}
                         </span>
+                        {tier === 'mastered' ? (
+                          <Check className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                        ) : due ? (
+                          <span
+                            title="Due for review"
+                            className="h-2 w-2 shrink-0 rounded-full bg-amber-400 animate-pulse"
+                          />
+                        ) : tier === 'practiced' ? (
+                          <span
+                            title="Practiced"
+                            className="h-2 w-2 shrink-0 rounded-full bg-sky-400"
+                          />
+                        ) : null}
                       </div>
                       <div className="mt-1 flex items-center gap-2">
                         <span className="text-[10px] font-medium text-slate-500">
@@ -843,6 +923,31 @@ export function EndgameLab({ initialSlug, onSelectSlug }: EndgameLabProps = {}) 
               <div className="truncate">
                 Make a move as {activeUserColor === 'w' ? 'White' : 'Black'} to begin.
               </div>
+            )}
+          </div>
+
+          <div className="pt-2 border-t border-white/5 flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                recordAttempt('endgames', activeEndgame.id, usedHintThisRun ? 2 : 3);
+                setLoggedPracticeFlash(true);
+                window.setTimeout(() => setLoggedPracticeFlash(false), 1400);
+              }}
+              className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/25 transition-colors cursor-pointer"
+            >
+              <Check className="h-3.5 w-3.5" />
+              {loggedPracticeFlash ? 'Logged (+XP)!' : 'Log Practice'}
+            </button>
+            {onStartDrill && (
+              <button
+                type="button"
+                onClick={() => onStartDrill('endgames', activeEndgame.id)}
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/15 px-3 py-1.5 text-xs font-semibold text-amber-200 hover:bg-amber-500/25 transition-colors cursor-pointer"
+              >
+                <Zap className="h-3.5 w-3.5" />
+                Drill Mode
+              </button>
             )}
           </div>
         </div>
@@ -1119,6 +1224,31 @@ export function EndgameLab({ initialSlug, onSelectSlug }: EndgameLabProps = {}) 
                   );
                 })}
               </div>
+            )}
+          </div>
+
+          <div className="pt-2 border-t border-white/5 flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                recordAttempt('endgames', activeEndgame.id, usedHintThisRun ? 2 : 3);
+                setLoggedPracticeFlash(true);
+                window.setTimeout(() => setLoggedPracticeFlash(false), 1400);
+              }}
+              className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/25 transition-colors cursor-pointer"
+            >
+              <Check className="h-3.5 w-3.5" />
+              {loggedPracticeFlash ? 'Logged (+XP)!' : 'Log Practice'}
+            </button>
+            {onStartDrill && (
+              <button
+                type="button"
+                onClick={() => onStartDrill('endgames', activeEndgame.id)}
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/15 px-3 py-1.5 text-xs font-semibold text-amber-200 hover:bg-amber-500/25 transition-colors cursor-pointer"
+              >
+                <Zap className="h-3.5 w-3.5" />
+                Drill Mode
+              </button>
             )}
           </div>
         </div>

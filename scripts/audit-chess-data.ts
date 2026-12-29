@@ -4,6 +4,12 @@ import { ENDGAMES } from '../src/data/endgames';
 import { mirrorFen, mirrorOverlays, mirrorSquare, toPawnSkeletonFen } from '../src/lib/fenUtils';
 import { detectPawnStructure } from '../src/lib/pawnDetector';
 import { normalizeCategory } from '../src/lib/tablebase';
+import {
+  buildSmartDrillQueue,
+  gradeAttempt,
+  mergeProgressMaps,
+  updateDailyStreak,
+} from '../src/lib/spacedRepetition';
 
 const CHECK_TABLEBASE = process.argv.includes('--tablebase');
 
@@ -201,6 +207,67 @@ for (const e of ENDGAMES) {
     `  OK  ${e.id.padEnd(30)} | turn ${origChess.turn()}→${mChess.turn()} | all 64 squares mirrored${tbNote}`
   );
 }
+
+// 4. Audit Spaced-Repetition Engine
+console.log('\nChecking spaced-repetition engine...');
+const baseTime = new Date(2026, 11, 29, 12, 0, 0).getTime();
+const day1 = gradeAttempt(undefined, {
+  module: 'pawns',
+  itemId: 'iqp',
+  quality: 3,
+  now: baseTime,
+});
+assert(
+  day1.box === 1 && day1.correctStreak === 1 && day1.masteryTier === 'practiced',
+  `Expected first clean solve -> box=1, practiced (got box=${day1.box}, tier=${day1.masteryTier})`
+);
+
+const day2 = gradeAttempt(day1, {
+  module: 'pawns',
+  itemId: 'iqp',
+  quality: 3,
+  now: baseTime + 24 * 60 * 60 * 1000,
+});
+assert(
+  day2.box === 2 && day2.correctStreak === 2 && day2.masteryTier === 'mastered',
+  `Expected second clean solve -> box=2, mastered (got box=${day2.box}, tier=${day2.masteryTier})`
+);
+
+const resetAttempt = gradeAttempt(day2, {
+  module: 'pawns',
+  itemId: 'iqp',
+  quality: 0,
+  now: baseTime + 2 * 24 * 60 * 60 * 1000,
+});
+assert(
+  resetAttempt.box === 0 && resetAttempt.correctStreak === 0 && resetAttempt.masteryTier === 'learning',
+  `Expected blunder -> box=0, learning (got box=${resetAttempt.box}, tier=${resetAttempt.masteryTier})`
+);
+
+const s1 = updateDailyStreak(undefined, 'test-uid', 3, baseTime);
+const s2 = updateDailyStreak(s1, 'test-uid', 2, baseTime + 24 * 60 * 60 * 1000);
+assert(
+  s1.currentStreak === 1 && s1.xp === 25 && s2.currentStreak === 2 && s2.bestStreak === 2 && s2.xp === 40,
+  `Streak/XP calculation failed (s1=${JSON.stringify(s1)}, s2=${JSON.stringify(s2)})`
+);
+
+const qSmart = buildSmartDrillQueue({ [resetAttempt.itemKey]: resetAttempt }, 'smart', baseTime + 3 * 24 * 60 * 60 * 1000);
+assert(
+  qSmart.length === PAWN_STRUCTURES.length + ENDGAMES.length &&
+    qSmart[0].itemKey === resetAttempt.itemKey &&
+    qSmart[0].isDue,
+  `Smart drill queue did not prioritize due item first (got ${qSmart[0]?.itemKey}, due=${qSmart[0]?.isDue})`
+);
+
+const merged = mergeProgressMaps({ [day2.itemKey]: day2 }, { [day1.itemKey]: day1 });
+assert(
+  merged[day2.itemKey].box === 2 && merged[day2.itemKey].masteryTier === 'mastered',
+  'mergeProgressMaps failed to retain newer higher mastery record'
+);
+console.log('  OK  gradeAttempt (unseen -> practiced -> mastered -> learning reset)');
+console.log('  OK  updateDailyStreak (consecutive day streak + XP)');
+console.log('  OK  buildSmartDrillQueue (44 items, due pinned first)');
+console.log('  OK  mergeProgressMaps (local-first cloud merge)');
 
 console.log('');
 if (failures > 0) {

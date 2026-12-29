@@ -19,8 +19,12 @@ An interactive, zero-backend chess learning web application built with **Next.js
   - Spoiler-safe **Reveal Key Move** pill and clickable move history timeline.
 - **Toggleable In-Browser Stockfish WASM Eval Bar**
   - Client-side single-threaded WASM engine (`~644 KB`, zero `SharedArrayBuffer` / COOP/COEP headers) with smooth vertical Lichess-style fill, depth tooltip, best move, and persistent ON/OFF toggle.
+- **Daily Drills — Spaced-Repetition Training Arena (`/drills`)**
+  - Leitner/SM-2 spaced-repetition engine across all **44 items** (15 pawn structures + 29 theoretical endgames) with `New`, `Review`, `Practiced`, and `Mastered` badges synced across sidebars.
+  - Three interactive drill types: **Pawn Skeleton Identification** (4 choices, color-mirrored once practiced), **Thematic Pawn Break** board challenges, and **Endgame Tablebase Drills** (3 consecutive accurate moves or mate/draw with overlays hidden until completion).
+  - **Local-First + Firebase Cloud Sync:** Works immediately via `localStorage` with zero sign-in friction; optional **Firebase Auth** (Google, Email/Password, or 1-Click Cloud Guest) merges guest progress cleanly into **Cloud Firestore** under strict owner-only Security Rules (`firestore.rules`).
 - **Production-Grade Polish**
-  - **48 statically prerendered routes** (deep links at `/structures/[slug]` and `/endgames/[slug]`) with dynamic OpenGraph/Twitter metadata and a static `1200×630` OG image.
+  - **49 statically prerendered routes** (deep links at `/structures/[slug]`, `/endgames/[slug]`, and `/drills`) with dynamic OpenGraph/Twitter metadata and a static `1200×630` OG image.
   - Zero-cookie `@vercel/analytics`, pre-filled GitHub Issue **Report chess/UI error** link carrying the active module and slug, and responsive `375px` mobile support (`touch-action: none`).
 
 ---
@@ -126,21 +130,28 @@ flowchart TB
     │   ├── opengraph-image.tsx         # 1200×630 dynamic OG preview card
     │   └── page.tsx                    # Entry route
     ├── components/
+    │   ├── AuthModal.tsx               # Firebase Auth + Cloud Sync modal
     │   ├── ChessBoard.tsx              # Memoized Chessground wrapper
-    │   ├── ChessPatternsApp.tsx        # App shell, URL sync, error-report footer
+    │   ├── ChessPatternsApp.tsx        # App shell, URL sync, streak/sync header
     │   ├── EndgameLab.tsx              # Module 2: overlays, Tablebase, timeline
     │   ├── EvalBar.tsx                 # Isolated Stockfish bar w/ 0px reserved slot
-    │   └── PawnExplorer.tsx            # Module 1: Skeleton Mode, detector, timeline
+    │   ├── PawnExplorer.tsx            # Module 1: Skeleton Mode, detector, timeline
+    │   └── TrainingArena.tsx           # Module 3: Spaced-repetition Daily Drills
+    ├── context/
+    │   └── TrainingContext.tsx         # Local-first + Firestore real-time sync
     ├── data/
     │   ├── endgames.ts                 # 29 verified theoretical endgames
     │   └── pawnStructures.ts           # 15 verified middlegame pawn structures
     ├── lib/
     │   ├── fenUtils.ts                 # Skeleton moves, Free Try, mirrorFen/Overlays
+    │   ├── firebase.ts                 # Guarded Firebase v9+ modular client init
     │   ├── pawnDetector.ts             # Color-invariant structure similarity engine
+    │   ├── spacedRepetition.ts         # Leitner/SM-2 grading, streaks, drill queue
     │   ├── stockfish.ts                # UCI Web Worker singleton & React hook
     │   └── tablebase.ts                # 2-tier cached Tablebase client + 429 cooldown
     └── types/
-        └── chess.ts                    # Shared strict TypeScript interfaces
+        ├── chess.ts                    # Shared strict chess TypeScript interfaces
+        └── training.ts                 # Training stats, mastery & Firestore schemas
 ```
 
 ---

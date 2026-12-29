@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { Inter, JetBrains_Mono } from 'next/font/google';
 import { Analytics } from '@vercel/analytics/next';
+import { TrainingProvider } from '@/context/TrainingContext';
 import './globals.css';
 
 const inter = Inter({
@@ -47,7 +48,7 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${inter.variable} ${jetbrainsMono.variable} dark`}>
       <body className="font-sans antialiased bg-[#0f1115] text-[#e6edf3] selection:bg-emerald-500/30 selection:text-emerald-200 overflow-x-hidden">
-        {children}
+        <TrainingProvider>{children}</TrainingProvider>
         <Analytics />
       </body>
     </html>

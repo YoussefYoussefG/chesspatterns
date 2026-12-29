@@ -1,13 +1,15 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { Bug, Crown, Grid2x2, Trophy } from 'lucide-react';
-import { PawnExplorer } from '@/components/PawnExplorer';
+import { Bug, Cloud, Crown, Flame, Grid2x2, Trophy, Zap } from 'lucide-react';
+import { AuthModal } from '@/components/AuthModal';
 import { EndgameLab } from '@/components/EndgameLab';
-import { PAWN_STRUCTURES } from '@/data/pawnStructures';
+import { PawnExplorer } from '@/components/PawnExplorer';
+import { TrainingArena } from '@/components/TrainingArena';
+import { useTraining } from '@/context/TrainingContext';
 import { ENDGAMES } from '@/data/endgames';
-
-type ActiveModule = 'pawns' | 'endgames';
+import { PAWN_STRUCTURES } from '@/data/pawnStructures';
+import type { ActiveModule, TrainingModule } from '@/types/training';
 
 interface ChessPatternsAppProps {
   initialModule?: ActiveModule;
@@ -18,6 +20,8 @@ export function ChessPatternsApp({
   initialModule = 'pawns',
   initialSlug,
 }: ChessPatternsAppProps) {
+  const { stats, dueCount, user, syncStatus, firebaseEnabled, setAuthModalOpen } = useTraining();
+
   const [activeModule, setActiveModule] = useState<ActiveModule>(initialModule);
   const [activeStructureSlug, setActiveStructureSlug] = useState<string>(() => {
     if (initialModule === 'pawns' && initialSlug) {
@@ -33,33 +37,46 @@ export function ChessPatternsApp({
     }
     return ENDGAMES[0].id;
   });
+  const [drillFocus, setDrillFocus] = useState<{ module: TrainingModule; slug: string } | null>(
+    null
+  );
 
-  const syncUrl = useCallback((module: ActiveModule, slug: string) => {
+  const syncUrl = useCallback((module: ActiveModule, slug?: string) => {
     if (typeof window === 'undefined') return;
-    const nextPath = module === 'pawns' ? `/structures/${slug}` : `/endgames/${slug}`;
+    const nextPath =
+      module === 'drills'
+        ? '/drills'
+        : module === 'pawns'
+          ? `/structures/${slug}`
+          : `/endgames/${slug}`;
     if (window.location.pathname !== nextPath) {
       window.history.replaceState(null, '', nextPath);
     }
   }, []);
 
   useEffect(() => {
+    if (typeof document === 'undefined') return;
+    if (activeModule === 'drills') {
+      document.title = 'Daily Drills — Spaced-Repetition Training Arena | ChessPatterns';
+      return;
+    }
     const slug = activeModule === 'pawns' ? activeStructureSlug : activeEndgameSlug;
-    // Update title on client-side tab/item switches so browser tabs stay informative
-    if (typeof document !== 'undefined') {
-      if (activeModule === 'pawns') {
-        const s = PAWN_STRUCTURES.find((item) => item.id === slug);
-        if (s) document.title = `${s.name} — Pawn Skeleton Explorer | ChessPatterns`;
-      } else {
-        const e = ENDGAMES.find((item) => item.id === slug);
-        if (e) document.title = `${e.name} — Endgame Mastery Lab | ChessPatterns`;
-      }
+    if (activeModule === 'pawns') {
+      const s = PAWN_STRUCTURES.find((item) => item.id === slug);
+      if (s) document.title = `${s.name} — Pawn Skeleton Explorer | ChessPatterns`;
+    } else {
+      const e = ENDGAMES.find((item) => item.id === slug);
+      if (e) document.title = `${e.name} — Endgame Mastery Lab | ChessPatterns`;
     }
   }, [activeModule, activeStructureSlug, activeEndgameSlug]);
 
   const handleSelectModule = useCallback(
     (mod: ActiveModule) => {
       setActiveModule(mod);
-      syncUrl(mod, mod === 'pawns' ? activeStructureSlug : activeEndgameSlug);
+      syncUrl(
+        mod,
+        mod === 'pawns' ? activeStructureSlug : mod === 'endgames' ? activeEndgameSlug : undefined
+      );
     },
     [activeStructureSlug, activeEndgameSlug, syncUrl]
   );
@@ -80,29 +97,70 @@ export function ChessPatternsApp({
     [syncUrl]
   );
 
-  const currentSlug = activeModule === 'pawns' ? activeStructureSlug : activeEndgameSlug;
+  const handleStartDrill = useCallback(
+    (module: TrainingModule, slug: string) => {
+      setDrillFocus({ module, slug });
+      setActiveModule('drills');
+      syncUrl('drills');
+    },
+    [syncUrl]
+  );
+
+  const handleOpenStudyItem = useCallback(
+    (module: TrainingModule, slug: string) => {
+      if (module === 'pawns') {
+        setActiveStructureSlug(slug);
+        setActiveModule('pawns');
+        syncUrl('pawns', slug);
+      } else {
+        setActiveEndgameSlug(slug);
+        setActiveModule('endgames');
+        syncUrl('endgames', slug);
+      }
+    },
+    [syncUrl]
+  );
+
+  const currentSlug =
+    activeModule === 'pawns'
+      ? activeStructureSlug
+      : activeModule === 'endgames'
+        ? activeEndgameSlug
+        : 'daily-drills';
   const currentPath =
-    activeModule === 'pawns' ? `/structures/${currentSlug}` : `/endgames/${currentSlug}`;
+    activeModule === 'pawns'
+      ? `/structures/${currentSlug}`
+      : activeModule === 'endgames'
+        ? `/endgames/${currentSlug}`
+        : '/drills';
   const reportIssueUrl = `https://github.com/YoussefYoussefG/chesspatterns/issues/new?title=${encodeURIComponent(
     `[Chess/UI Error] ${activeModule}: ${currentSlug}`
   )}&body=${encodeURIComponent(
     `**Module:** ${activeModule}\n**Item slug:** ${currentSlug}\n**URL:** https://chesspatterns.vercel.app${currentPath}\n\n**What went wrong?**\n- Describe the chess inaccuracy or UI issue here.`
   )}`;
 
+  const syncDotClass =
+    firebaseEnabled && user && syncStatus === 'synced'
+      ? 'bg-emerald-400'
+      : syncStatus === 'error'
+        ? 'bg-rose-400'
+        : 'bg-slate-400';
+
   return (
     <div className="min-h-screen w-full overflow-x-hidden bg-[#0f1115] text-[#e6edf3] flex flex-col">
-      {/* Top Navigation Header */}
+      {/* Top Navigation Header (mobile-safe at 375px) */}
       <header className="sticky top-0 z-40 border-b border-white/10 bg-[#0f1115]/90 backdrop-blur-md">
-        <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between gap-2 sm:gap-4 px-3 sm:px-6">
+        <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between gap-1.5 sm:gap-3 px-2.5 sm:px-6">
+          {/* Brand */}
           <div className="flex items-center gap-2 min-w-0 shrink-0">
             <div className="flex h-7 w-7 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-lg border border-emerald-500/40 bg-emerald-500/15 text-emerald-300">
               <Crown className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
             </div>
-            <div className="leading-none">
-              <div className="text-xs sm:text-sm font-bold tracking-tight text-white whitespace-nowrap">
+            <div className="hidden sm:block leading-none">
+              <div className="text-sm font-bold tracking-tight text-white whitespace-nowrap">
                 ChessPatterns
               </div>
-              <div className="hidden sm:block text-[10px] font-medium text-slate-500 mt-0.5 whitespace-nowrap">
+              <div className="hidden lg:block text-[10px] font-medium text-slate-500 mt-0.5 whitespace-nowrap">
                 Visual Pawn Structures &amp; Endgame Lab
               </div>
             </div>
@@ -116,32 +174,73 @@ export function ChessPatternsApp({
             <button
               type="button"
               onClick={() => handleSelectModule('pawns')}
-              className={`inline-flex items-center gap-1 sm:gap-1.5 rounded-md px-2 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+              className={`inline-flex items-center gap-1 sm:gap-1.5 rounded-md px-2 sm:px-2.5 md:px-3 py-1.5 text-[11px] sm:text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
                 activeModule === 'pawns'
                   ? 'bg-emerald-500/20 text-emerald-200 shadow-sm border border-emerald-500/40'
                   : 'text-slate-400 hover:text-slate-200 border border-transparent'
               }`}
             >
               <Grid2x2 className="h-3.5 w-3.5 shrink-0" />
-              <span>Pawn Skeletons</span>
+              <span className="md:hidden">Pawns</span>
+              <span className="hidden md:inline">Pawn Skeletons</span>
             </button>
             <button
               type="button"
               onClick={() => handleSelectModule('endgames')}
-              className={`inline-flex items-center gap-1 sm:gap-1.5 rounded-md px-2 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+              className={`inline-flex items-center gap-1 sm:gap-1.5 rounded-md px-2 sm:px-2.5 md:px-3 py-1.5 text-[11px] sm:text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
                 activeModule === 'endgames'
                   ? 'bg-sky-500/20 text-sky-200 shadow-sm border border-sky-500/40'
                   : 'text-slate-400 hover:text-slate-200 border border-transparent'
               }`}
             >
               <Trophy className="h-3.5 w-3.5 shrink-0" />
-              <span>Endgame Lab</span>
+              <span className="md:hidden">Endgames</span>
+              <span className="hidden md:inline">Endgame Lab</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSelectModule('drills')}
+              className={`inline-flex items-center gap-1 sm:gap-1.5 rounded-md px-2 sm:px-2.5 md:px-3 py-1.5 text-[11px] sm:text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                activeModule === 'drills'
+                  ? 'bg-amber-500/20 text-amber-200 shadow-sm border border-amber-500/40'
+                  : 'text-slate-400 hover:text-slate-200 border border-transparent'
+              }`}
+            >
+              <Zap className="h-3.5 w-3.5 shrink-0" />
+              <span className="md:hidden">Drills</span>
+              <span className="hidden md:inline">Daily Drills</span>
+              {dueCount > 0 && (
+                <span className="rounded-full bg-amber-500/30 px-1.5 py-0.2 text-[10px] font-mono font-bold text-amber-200">
+                  {dueCount}
+                </span>
+              )}
             </button>
           </nav>
 
-          <div className="hidden md:flex items-center gap-2 text-[11px] text-slate-500 whitespace-nowrap">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-            Tablebase Ready
+          {/* Streak + Cloud Sync Button */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => handleSelectModule('drills')}
+              title={`Daily streak: ${stats.currentStreak} (Best: ${stats.bestStreak}) · ${stats.xp} XP`}
+              className="inline-flex items-center gap-1 rounded-lg border border-amber-500/30 bg-amber-500/10 px-1.5 sm:px-2.5 py-1.5 text-[11px] sm:text-xs font-mono font-bold text-amber-300 hover:bg-amber-500/20 transition-colors cursor-pointer"
+            >
+              <Flame className="h-3.5 w-3.5 shrink-0" />
+              <span>{stats.currentStreak}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setAuthModalOpen(true)}
+              aria-label="Sync progress and account"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#151821] px-2 sm:px-2.5 py-1.5 text-[11px] sm:text-xs font-medium text-slate-200 hover:border-white/25 hover:bg-white/[0.06] transition-colors cursor-pointer"
+            >
+              <span className={`h-1.5 w-1.5 rounded-full shrink-0 ${syncDotClass}`} />
+              <Cloud className="h-3.5 w-3.5 shrink-0 text-sky-300" />
+              <span className="hidden sm:inline whitespace-nowrap">
+                {user ? (user.isAnonymous ? 'Guest Cloud' : 'Synced') : 'Sync'}
+              </span>
+            </button>
           </div>
         </div>
       </header>
@@ -152,11 +251,19 @@ export function ChessPatternsApp({
           <PawnExplorer
             initialSlug={activeStructureSlug}
             onSelectSlug={handleSelectStructureSlug}
+            onStartDrill={handleStartDrill}
           />
-        ) : (
+        ) : activeModule === 'endgames' ? (
           <EndgameLab
             initialSlug={activeEndgameSlug}
             onSelectSlug={handleSelectEndgameSlug}
+            onStartDrill={handleStartDrill}
+          />
+        ) : (
+          <TrainingArena
+            initialFocus={drillFocus}
+            onClearFocus={() => setDrillFocus(null)}
+            onOpenStudyItem={handleOpenStudyItem}
           />
         )}
       </main>
@@ -180,6 +287,8 @@ export function ChessPatternsApp({
           </a>
         </div>
       </footer>
+
+      <AuthModal />
     </div>
   );
 }

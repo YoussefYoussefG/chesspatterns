@@ -1,0 +1,212 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// Application: ChessPatterns Interactive Training & Mastery System
+//
+// Collection: users
+// Document ID: {userId} (Firebase Auth UID)
+// Purpose: Stores aggregate training statistics for a single user.
+//          Intentionally contains ZERO PII (no email, name, or photoURL).
+// Fields:
+//   - uid: string (required, immutable, must equal {userId} and request.auth.uid)
+//   - currentStreak: int (required, 0..10000)
+//   - bestStreak: int (required, 0..10000, >= currentStreak)
+//   - lastPracticeDate: string (required, length 0..16, '' or 'YYYY-MM-DD')
+//   - totalAttempts: int (required, 0..1000000)
+//   - totalSolved: int (required, 0..1000000, <= totalAttempts)
+//   - xp: int (required, 0..10000000)
+//   - updatedAt: number (required, 0..9999999999999, epoch ms)
+//
+// Subcollection: users/{userId}/progress
+// Document ID: {itemKey} (`${module}_${itemId}`)
+// Purpose: Stores per-item spaced-repetition (Leitner) mastery state.
+//          Intentionally contains ZERO PII.
+// Fields:
+//   - itemKey: string (required, immutable, 3..80 chars, must equal {itemKey} and `${module}_${itemId}`)
+//   - itemId: string (required, immutable, 1..64 chars)
+//   - module: string (required, immutable, 'pawns' | 'endgames')
+//   - box: int (required, 0..4)
+//   - easeFactor: number (required, 1.3..3.0)
+//   - intervalDays: number (required, 0..365)
+//   - nextReviewAt: number (required, 0..9999999999999, epoch ms)
+//   - lastReviewedAt: number (required, 0..9999999999999, epoch ms)
+//   - attempts: int (required, 1..100000)
+//   - successes: int (required, 0..100000, <= attempts)
+//   - correctStreak: int (required, 0..100000)
+//   - masteryTier: string (required, 'learning' | 'practiced' | 'mastered')
+//   - updatedAt: number (required, 0..9999999999999, epoch ms)
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function isNumber(val) {
+      return val is int || val is float;
+    }
+
+    function isValidEpochMs(val) {
+      return isNumber(val) && val >= 0 && val <= 9999999999999;
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidUserStats(data, userId) {
+      let allowedFields = [
+        'uid',
+        'currentStreak',
+        'bestStreak',
+        'lastPracticeDate',
+        'totalAttempts',
+        'totalSolved',
+        'xp',
+        'updatedAt'
+      ];
+
+      return hasRequiredFields(allowedFields)
+        && hasOnlyAllowedFields(allowedFields)
+        && data.uid is string
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.currentStreak is int
+        && data.currentStreak >= 0
+        && data.currentStreak <= 10000
+        && data.bestStreak is int
+        && data.bestStreak >= 0
+        && data.bestStreak <= 10000
+        && data.bestStreak >= data.currentStreak
+        && data.lastPracticeDate is string
+        && data.lastPracticeDate.size() >= 0
+        && data.lastPracticeDate.size() <= 16
+        && data.lastPracticeDate.matches('^$|^\\d{4}-\\d{2}-\\d{2}$')
+        && data.totalAttempts is int
+        && data.totalAttempts >= 0
+        && data.totalAttempts <= 1000000
+        && data.totalSolved is int
+        && data.totalSolved >= 0
+        && data.totalSolved <= 1000000
+        && data.totalSolved <= data.totalAttempts
+        && data.xp is int
+        && data.xp >= 0
+        && data.xp <= 10000000
+        && isValidEpochMs(data.updatedAt);
+    }
+
+    function isValidItemProgress(data, itemKey) {
+      let allowedFields = [
+        'itemKey',
+        'itemId',
+        'module',
+        'box',
+        'easeFactor',
+        'intervalDays',
+        'nextReviewAt',
+        'lastReviewedAt',
+        'attempts',
+        'successes',
+        'correctStreak',
+        'masteryTier',
+        'updatedAt'
+      ];
+
+      return hasRequiredFields(allowedFields)
+        && hasOnlyAllowedFields(allowedFields)
+        && data.itemKey is string
+        && data.itemKey.size() >= 3
+        && data.itemKey.size() <= 80
+        && data.itemKey == itemKey
+        && data.itemId is string
+        && data.itemId.size() >= 1
+        && data.itemId.size() <= 64
+        && data.module is string
+        && data.module in ['pawns', 'endgames']
+        && data.itemKey == data.module + '_' + data.itemId
+        && data.box is int
+        && data.box >= 0
+        && data.box <= 4
+        && isNumber(data.easeFactor)
+        && data.easeFactor >= 1.3
+        && data.easeFactor <= 3.0
+        && isNumber(data.intervalDays)
+        && data.intervalDays >= 0
+        && data.intervalDays <= 365
+        && isValidEpochMs(data.nextReviewAt)
+        && isValidEpochMs(data.lastReviewedAt)
+        && data.attempts is int
+        && data.attempts >= 1
+        && data.attempts <= 100000
+        && data.successes is int
+        && data.successes >= 0
+        && data.successes <= 100000
+        && data.successes <= data.attempts
+        && data.correctStreak is int
+        && data.correctStreak >= 0
+        && data.correctStreak <= 100000
+        && data.masteryTier is string
+        && data.masteryTier in ['learning', 'practiced', 'mastered']
+        && isValidEpochMs(data.updatedAt);
+    }
+
+    // ===============================================================
+    // Collections
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+
+      allow create: if isOwner(userId)
+        && isValidUserStats(request.resource.data, userId);
+
+      allow update: if isOwner(userId)
+        && isValidUserStats(request.resource.data, userId)
+        && request.resource.data.uid == resource.data.uid;
+
+      allow delete: if isOwner(userId);
+
+      match /progress/{itemKey} {
+        allow read: if isOwner(userId);
+
+        allow create: if isOwner(userId)
+          && isValidItemProgress(request.resource.data, itemKey);
+
+        allow update: if isOwner(userId)
+          && isValidItemProgress(request.resource.data, itemKey)
+          && request.resource.data.itemKey == resource.data.itemKey
+          && request.resource.data.itemId == resource.data.itemId
+          && request.resource.data.module == resource.data.module;
+
+        allow delete: if isOwner(userId);
+      }
+    }
+
+    // Default deny everything else
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
