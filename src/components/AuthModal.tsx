@@ -32,6 +32,10 @@ function friendlyAuthError(err: unknown): string {
       return 'Please enter a valid email address.';
     case 'auth/popup-closed-by-user':
       return 'Sign-in popup was closed before completing.';
+    case 'auth/popup-blocked':
+      return 'Your browser blocked the sign-in popup.';
+    case 'auth/cancelled-popup-request':
+      return 'Sign-in popup was cancelled.';
     case 'auth/unauthorized-domain':
       return 'This domain is not yet authorized in Firebase Auth settings.';
     case 'auth/operation-not-allowed':
@@ -52,6 +56,7 @@ export function AuthModal() {
     masteredCount,
     dueCount,
     signInWithGoogle,
+    signInWithGoogleRedirect,
     signInWithEmail,
     signUpWithEmail,
     signInAsCloudGuest,
@@ -63,11 +68,13 @@ export function AuthModal() {
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [popupIssue, setPopupIssue] = useState(false);
 
   useEffect(() => {
     if (!authModalOpen) {
       setError(null);
       setBusy(null);
+      setPopupIssue(false);
     }
   }, [authModalOpen]);
 
@@ -84,13 +91,34 @@ export function AuthModal() {
 
   const handleGoogle = async () => {
     setError(null);
+    setPopupIssue(false);
     setBusy('google');
     try {
       await signInWithGoogle();
       setAuthModalOpen(false);
     } catch (err) {
+      const code = (err as { code?: string })?.code ?? '';
+      if (
+        code === 'auth/popup-closed-by-user' ||
+        code === 'auth/popup-blocked' ||
+        code === 'auth/cancelled-popup-request'
+      ) {
+        setPopupIssue(true);
+      }
       setError(friendlyAuthError(err));
     } finally {
+      setBusy(null);
+    }
+  };
+
+  const handleGoogleRedirect = async () => {
+    setError(null);
+    setPopupIssue(false);
+    setBusy('google');
+    try {
+      await signInWithGoogleRedirect();
+    } catch (err) {
+      setError(friendlyAuthError(err));
       setBusy(null);
     }
   };
@@ -395,8 +423,18 @@ export function AuthModal() {
           )}
 
           {error && (
-            <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">
-              {error}
+            <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-200 space-y-2">
+              <div>{error}</div>
+              {popupIssue && (
+                <button
+                  type="button"
+                  onClick={handleGoogleRedirect}
+                  disabled={busy !== null}
+                  className="w-full rounded-md border border-white/20 bg-white/10 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-white/20 disabled:opacity-60 transition-colors cursor-pointer"
+                >
+                  Use Full-Page Google Sign-In (No Popup)
+                </button>
+              )}
             </div>
           )}
 

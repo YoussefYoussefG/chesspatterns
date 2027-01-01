@@ -12,13 +12,16 @@ import React, {
 import {
   createUserWithEmailAndPassword,
   EmailAuthProvider,
+  getRedirectResult,
   GoogleAuthProvider,
   linkWithCredential,
   linkWithPopup,
+  linkWithRedirect,
   onAuthStateChanged,
   signInAnonymously,
   signInWithEmailAndPassword,
   signInWithPopup,
+  signInWithRedirect,
   signOut,
   type User,
 } from 'firebase/auth';
@@ -64,6 +67,7 @@ interface TrainingContextValue {
   getItemProgress: (module: TrainingModule, itemId: string) => ItemProgress | undefined;
   getItemMastery: (module: TrainingModule, itemId: string) => MasteryTier;
   signInWithGoogle: () => Promise<void>;
+  signInWithGoogleRedirect: () => Promise<void>;
   signInWithEmail: (email: string, password: string) => Promise<void>;
   signUpWithEmail: (email: string, password: string) => Promise<void>;
   signInAsCloudGuest: () => Promise<void>;
@@ -174,6 +178,9 @@ export function TrainingProvider({ children }: { children: React.ReactNode }) {
       setSyncStatus('local');
       return;
     }
+
+    // Complete pending full-page Google OAuth redirect sign-in if returning from one
+    void getRedirectResult(auth).catch(() => {});
 
     let unsubStats: (() => void) | null = null;
     let unsubProgress: (() => void) | null = null;
@@ -350,22 +357,48 @@ export function TrainingProvider({ children }: { children: React.ReactNode }) {
     [progressMap]
   );
 
+  const signInWithGoogleRedirect = useCallback(async () => {
+    const auth = getFirebaseAuth();
+    if (!auth) throw new Error('Firebase Cloud Sync is not configured yet.');
+    const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
+    if (auth.currentUser?.isAnonymous) {
+      await linkWithRedirect(auth.currentUser, provider);
+      return;
+    }
+    await signInWithRedirect(auth, provider);
+  }, []);
+
   const signInWithGoogle = useCallback(async () => {
     const auth = getFirebaseAuth();
     if (!auth) throw new Error('Firebase Cloud Sync is not configured yet.');
     const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
     if (auth.currentUser?.isAnonymous) {
       try {
         await linkWithPopup(auth.currentUser, provider);
         return;
       } catch (err) {
         const code = (err as { code?: string }).code;
+        if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
+          await linkWithRedirect(auth.currentUser, provider);
+          return;
+        }
         if (code !== 'auth/credential-already-in-use') {
           throw err;
         }
       }
     }
-    await signInWithPopup(auth, provider);
+    try {
+      await signInWithPopup(auth, provider);
+    } catch (err) {
+      const code = (err as { code?: string }).code;
+      if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
+        await signInWithRedirect(auth, provider);
+        return;
+      }
+      throw err;
+    }
   }, []);
 
   const signInWithEmail = useCallback(async (email: string, password: string) => {
@@ -440,6 +473,7 @@ export function TrainingProvider({ children }: { children: React.ReactNode }) {
       getItemProgress,
       getItemMastery,
       signInWithGoogle,
+      signInWithGoogleRedirect,
       signInWithEmail,
       signUpWithEmail,
       signInAsCloudGuest,
@@ -458,6 +492,7 @@ export function TrainingProvider({ children }: { children: React.ReactNode }) {
       getItemProgress,
       getItemMastery,
       signInWithGoogle,
+      signInWithGoogleRedirect,
       signInWithEmail,
       signUpWithEmail,
       signInAsCloudGuest,
