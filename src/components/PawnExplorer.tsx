@@ -29,6 +29,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { ChessBoard } from '@/components/ChessBoard';
+import { ChessAiCoachPanel } from '@/components/ChessAiCoachPanel';
 import { EvalBar } from '@/components/EvalBar';
 import { useTraining } from '@/context/TrainingContext';
 import { GM_MODEL_GAMES } from '@/data/gmGames';
@@ -111,6 +112,7 @@ export function PawnExplorer({
   const [copied, setCopied] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
   const [gmReplayActive, setGmReplayActive] = useState(false);
+  const [coachPreviewArrow, setCoachPreviewArrow] = useState<[Key, Key] | null>(null);
 
   // Stockfish Evaluation Bar toggle (persisted)
   const [showEvalBar, setShowEvalBar] = useState(true);
@@ -430,9 +432,18 @@ export function PawnExplorer({
   }, [detection, handleSelectStructure]);
 
   const arrows: BoardArrow[] = useMemo(() => {
-    if (!showBreaks) return [];
-    return [...activeStructure.pawnBreaks.white, ...activeStructure.pawnBreaks.black];
-  }, [activeStructure, showBreaks]);
+    const list: BoardArrow[] = showBreaks
+      ? [...activeStructure.pawnBreaks.white, ...activeStructure.pawnBreaks.black]
+      : [];
+    if (coachPreviewArrow) {
+      list.push({
+        orig: coachPreviewArrow[0],
+        dest: coachPreviewArrow[1],
+        brush: 'keyLine',
+      });
+    }
+    return list;
+  }, [activeStructure, showBreaks, coachPreviewArrow]);
 
   const highlights: SquareHighlight[] = useMemo(() => {
     if (!showOutposts) return [];
@@ -952,6 +963,23 @@ export function PawnExplorer({
         )}
 
         {/* FEN Structure Detector */}
+        <ChessAiCoachPanel
+          fen={currentFen}
+          moduleLabel="Pawn Skeleton Explorer"
+          title={activeStructure.name}
+          openingName={activeStructure.keyOpenings?.[0]}
+          lastMoveSan={activeFrame.san}
+          disabledReason={evalDisabledReason}
+          structureContext={{
+            name: activeStructure.name,
+            summary: activeStructure.summary,
+            whitePlans: activeStructure.keyPlans.white,
+            blackPlans: activeStructure.keyPlans.black,
+            breakNotes: activeStructure.pawnBreaks.notes,
+          }}
+          onPreviewMoveArrow={setCoachPreviewArrow}
+        />
+
         <div className="rounded-xl border border-white/10 bg-[#151821] p-4">
           <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
             <ScanSearch className="h-3.5 w-3.5 text-sky-400" />

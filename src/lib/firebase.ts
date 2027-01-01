@@ -1,6 +1,7 @@
 import { getApp, getApps, initializeApp, type FirebaseApp } from 'firebase/app';
 import { getAuth, type Auth } from 'firebase/auth';
 import { getFirestore, type Firestore } from 'firebase/firestore';
+import { getAI, GoogleAIBackend, type AI } from 'firebase/ai';
 
 const firebaseConfig = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
@@ -18,6 +19,7 @@ export const isFirebaseConfigured = Boolean(
 let cachedApp: FirebaseApp | null = null;
 let cachedAuth: Auth | null = null;
 let cachedDb: Firestore | null = null;
+let cachedAi: AI | null = null;
 
 export function getFirebaseApp(): FirebaseApp | null {
   if (typeof window === 'undefined' || !isFirebaseConfigured) return null;
@@ -40,4 +42,12 @@ export function getFirebaseDb(): Firestore | null {
   if (!app) return null;
   cachedDb = getFirestore(app);
   return cachedDb;
+}
+
+export function getFirebaseAi(): AI | null {
+  if (cachedAi) return cachedAi;
+  const app = getFirebaseApp();
+  if (!app) return null;
+  cachedAi = getAI(app, { backend: new GoogleAIBackend() });
+  return cachedAi;
 }

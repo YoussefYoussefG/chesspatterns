@@ -28,6 +28,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { ChessBoard } from '@/components/ChessBoard';
+import { ChessAiCoachPanel } from '@/components/ChessAiCoachPanel';
 import { EvalBar } from '@/components/EvalBar';
 import { PAWN_STRUCTURES } from '@/data/pawnStructures';
 import {
@@ -124,6 +125,7 @@ export function GameScanner({
   const [orientation, setOrientation] = useState<BoardOrientation>('white');
   const [skeletonMode, setSkeletonMode] = useState(false);
   const [showBreaksOverlay, setShowBreaksOverlay] = useState(true);
+  const [coachPreviewArrow, setCoachPreviewArrow] = useState<[Key, Key] | null>(null);
 
   // Stockfish Evaluation Bar toggle (persisted)
   const [showEvalBar, setShowEvalBar] = useState(true);
@@ -466,13 +468,24 @@ export function GameScanner({
   }, [activeGame]);
 
   const breakArrows: BoardArrow[] = useMemo(() => {
-    if (!showBreaksOverlay || !activeStructureDef || !activeGame?.structure) return [];
-    // Show structure break arrows when near the detected ply or in skeleton mode
-    if (skeletonMode || Math.abs(clampedCursor - activeGame.structure.ply) <= 4) {
-      return [...activeStructureDef.pawnBreaks.white, ...activeStructureDef.pawnBreaks.black];
+    const list: BoardArrow[] = [];
+    if (
+      showBreaksOverlay &&
+      activeStructureDef &&
+      activeGame?.structure &&
+      (skeletonMode || Math.abs(clampedCursor - activeGame.structure.ply) <= 4)
+    ) {
+      list.push(...activeStructureDef.pawnBreaks.white, ...activeStructureDef.pawnBreaks.black);
     }
-    return [];
-  }, [showBreaksOverlay, activeStructureDef, activeGame, skeletonMode, clampedCursor]);
+    if (coachPreviewArrow) {
+      list.push({
+        orig: coachPreviewArrow[0],
+        dest: coachPreviewArrow[1],
+        brush: 'keyLine',
+      });
+    }
+    return list;
+  }, [showBreaksOverlay, activeStructureDef, activeGame, skeletonMode, clampedCursor, coachPreviewArrow]);
 
   const canStepBack = clampedCursor > 0;
   const canStepForward = clampedCursor < replayFrames.length - 1;
@@ -1242,6 +1255,28 @@ export function GameScanner({
 
           {/* RIGHT: Pawn Structure DNA & Coach Recommendations */}
           <aside className="min-w-0 space-y-4">
+            {activeGame && (
+              <ChessAiCoachPanel
+                fen={currentFrame.fen}
+                moduleLabel="Chess.com Game Scanner"
+                title={`${activeGame.white.username} vs ${activeGame.black.username}`}
+                openingName={activeGame.openingName}
+                lastMoveSan={currentFrame.san}
+                disabledReason={skeletonMode ? 'Skeleton Mode active' : undefined}
+                structureContext={
+                  activeStructureDef
+                    ? {
+                        name: activeStructureDef.name,
+                        summary: activeStructureDef.summary,
+                        whitePlans: activeStructureDef.keyPlans.white,
+                        blackPlans: activeStructureDef.keyPlans.black,
+                        breakNotes: activeStructureDef.pawnBreaks.notes,
+                      }
+                    : undefined
+                }
+                onPreviewMoveArrow={setCoachPreviewArrow}
+              />
+            )}
             {/* Coach Highlights */}
             {(dna.strongest || dna.weakest) && (
               <div className="rounded-xl border border-white/10 bg-[#151821] p-4 space-y-3">

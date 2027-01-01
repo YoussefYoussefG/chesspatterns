@@ -25,6 +25,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { ChessBoard } from '@/components/ChessBoard';
+import { ChessAiCoachPanel } from '@/components/ChessAiCoachPanel';
 import { EvalBar } from '@/components/EvalBar';
 import { useTraining } from '@/context/TrainingContext';
 import { ENDGAMES } from '@/data/endgames';
@@ -203,6 +204,7 @@ export function EndgameLab({
   const [cooldownSeconds, setCooldownSeconds] = useState(0);
   const [engineThinking, setEngineThinking] = useState(false);
   const [hintArrow, setHintArrow] = useState<BoardArrow | null>(null);
+  const [coachPreviewArrow, setCoachPreviewArrow] = useState<[Key, Key] | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
   const replyTimerRef = useRef<number | null>(null);
@@ -684,8 +686,15 @@ export function EndgameLab({
     if (hintArrow) {
       list.push(hintArrow);
     }
+    if (coachPreviewArrow) {
+      list.push({
+        orig: coachPreviewArrow[0],
+        dest: coachPreviewArrow[1],
+        brush: 'keyLine',
+      });
+    }
     return list;
-  }, [activeOverlays, enabledOverlays, hintArrow]);
+  }, [activeOverlays, enabledOverlays, hintArrow, coachPreviewArrow]);
 
   const combinedHighlights: SquareHighlight[] = useMemo(() => {
     const list: SquareHighlight[] = [];
@@ -1176,6 +1185,24 @@ export function EndgameLab({
         )}
 
         {/* Tablebase Status & Move Log */}
+        <ChessAiCoachPanel
+          fen={currentFen}
+          moduleLabel="Endgame Mastery Lab"
+          title={customEndgame ? customEndgame.title : activeEndgame.name}
+          lastMoveSan={activeFrame.san}
+          endgameContext={{
+            name: customEndgame ? customEndgame.title : activeEndgame.name,
+            goalText: userGoalLabel,
+            principles: customEndgame ? [] : activeEndgame.keyPrinciples,
+            tablebaseSummary: tbEval
+              ? `${formatWDL(normalizeCategory(tbEval.category))}${
+                  tbEval.dtz !== null ? ` (DTZ ${Math.abs(tbEval.dtz)})` : ''
+                }${tbEval.moves?.[0]?.san ? ` · Best: ${tbEval.moves[0].san}` : ''}`
+              : undefined,
+          }}
+          onPreviewMoveArrow={setCoachPreviewArrow}
+        />
+
         <div className="rounded-xl border border-white/10 bg-[#151821] p-4 space-y-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
