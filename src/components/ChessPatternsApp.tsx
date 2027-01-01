@@ -322,15 +322,26 @@ export function ChessPatternsApp({
             <span className="text-slate-400">Lichess Tablebase</span> &amp;{' '}
             <span className="text-slate-400">Chess.com Public API</span>
           </span>
-          <a
-            href={reportIssueUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 text-slate-400 hover:text-emerald-300 transition-colors"
-          >
-            <Bug className="h-3 w-3" />
-            Report chess/UI error
-          </a>
+          <div className="flex flex-wrap items-center gap-3">
+            <a
+              href="https://buymeacoffee.com/focuswithyoussef"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-full bg-amber-400/90 px-3 py-1 text-[11px] font-bold text-slate-950 shadow-xs transition-colors hover:bg-amber-300"
+            >
+              <span aria-hidden="true">☕</span>
+              <span>Buy Me a Coffee</span>
+            </a>
+            <a
+              href={reportIssueUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 text-slate-400 hover:text-emerald-300 transition-colors"
+            >
+              <Bug className="h-3 w-3" />
+              Report chess/UI error
+            </a>
+          </div>
         </div>
       </footer>
 

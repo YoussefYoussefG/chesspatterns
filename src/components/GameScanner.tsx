@@ -33,6 +33,7 @@ import { PAWN_STRUCTURES } from '@/data/pawnStructures';
 import {
   ChessComRateLimitError,
   FEATURED_GM_PROFILES,
+  fetchArchivesBatch,
   fetchPlayerArchives,
   fetchPlayerGamesByMonth,
   fetchPlayerProfile,
@@ -40,12 +41,13 @@ import {
   getChessComCooldownRemaining,
   normalizeUsername,
   parseArchiveYearMonth,
+  type ChessComGame,
   type ChessComProfile,
   type ChessComStats,
 } from '@/lib/chesscom';
 import {
   aggregateStructureDNA,
-  analyzeGamesBatch,
+  analyzeGamesBatchAsync,
   type AnalyzedGame,
   type StructureDNAStat,
 } from '@/lib/gameAnalyzer';
@@ -54,6 +56,10 @@ import type { TrainingModule } from '@/types/training';
 
 const SF_STORAGE_KEY = 'chesspatterns:sf-bar';
 const SCANNER_USER_KEY = 'chesspatterns:scanner-last-user';
+const ALL_ARCHIVES = '__all__';
+const BATCH_MONTHS = 36;
+const AUTO_ALL_THRESHOLD = 24;
+const MAX_ANALYZED_PER_VIEW = 200;
 
 interface ReplayFrame {
   fen: string;
@@ -97,6 +103,10 @@ export function GameScanner({
   const [stats, setStats] = useState<ChessComStats | null>(null);
   const [archives, setArchives] = useState<string[]>([]);
   const [selectedArchive, setSelectedArchive] = useState('');
+  const [rawGamesState, setRawGamesState] = useState<ChessComGame[]>([]);
+  const [scannedMonthsCount, setScannedMonthsCount] = useState(0);
+  const [totalMatchingRaw, setTotalMatchingRaw] = useState(0);
+  const [scanProgress, setScanProgress] = useState('');
   const [analyzedGames, setAnalyzedGames] = useState<AnalyzedGame[]>([]);
   const [loading, setLoading] = useState(false);
   const [loadingGames, setLoadingGames] = useState(false);
@@ -151,20 +161,39 @@ export function GameScanner({
 
   const abortRef = useRef<AbortController | null>(null);
 
-  const loadMonthGames = useCallback(
+  const analyzeAbortRef = useRef<AbortController | null>(null);
+
+  const runAnalysis = useCallback(
     async (
       username: string,
-      archiveUrl: string,
-      signal?: AbortSignal
+      games: ChessComGame[],
+      tc: 'all' | 'blitz' | 'rapid' | 'bullet' | 'daily',
+      externalSignal?: AbortSignal
     ): Promise<number> => {
-      const parsed = parseArchiveYearMonth(archiveUrl);
-      if (!parsed) return 0;
+      if (analyzeAbortRef.current) analyzeAbortRef.current.abort();
+      const localCtrl = new AbortController();
+      analyzeAbortRef.current = localCtrl;
+      const signal = externalSignal ?? localCtrl.signal;
+
       setLoadingGames(true);
-      setError(null);
       try {
-        const rawGames = await fetchPlayerGamesByMonth(username, parsed.year, parsed.month, signal);
-        if (signal?.aborted) return 0;
-        const analyzed = analyzeGamesBatch(rawGames, username, 50);
+        const { analyzed, totalMatchingRaw: rawCount } = await analyzeGamesBatchAsync(
+          games,
+          username,
+          {
+            maxGames: MAX_ANALYZED_PER_VIEW,
+            timeClass: tc,
+            signal,
+            onProgress: (processed, total) => {
+              if (!signal.aborted && total > 20) {
+                setScanProgress(`Analyzing ${processed}/${total} games...`);
+              }
+            },
+          }
+        );
+        if (signal.aborted) return 0;
+
+        setTotalMatchingRaw(rawCount);
         setAnalyzedGames(analyzed);
         setStructureFilterId(null);
         setGameTagFilter('all');
@@ -178,19 +207,115 @@ export function GameScanner({
           setCursor(0);
         }
         return analyzed.length;
+      } finally {
+        if (!signal.aborted) {
+          setLoadingGames(false);
+          setScanProgress('');
+        }
+      }
+    },
+    []
+  );
+
+  const loadMonthGames = useCallback(
+    async (
+      username: string,
+      archiveUrl: string,
+      tc: 'all' | 'blitz' | 'rapid' | 'bullet' | 'daily',
+      signal?: AbortSignal
+    ): Promise<number> => {
+      const parsed = parseArchiveYearMonth(archiveUrl);
+      if (!parsed) return 0;
+      setLoadingGames(true);
+      setError(null);
+      setScanProgress(`Loading ${parsed.label}...`);
+      try {
+        const rawGames = await fetchPlayerGamesByMonth(username, parsed.year, parsed.month, signal);
+        if (signal?.aborted) return 0;
+        const standardGames = rawGames.filter((g) => g.rules === 'chess' && Boolean(g.pgn));
+        setRawGamesState(standardGames);
+        setScannedMonthsCount(1);
+        return await runAnalysis(username, standardGames, tc, signal);
       } catch (err) {
         if (signal?.aborted) return 0;
         if (err instanceof ChessComRateLimitError) {
           setCooldownSeconds(err.retryAfterSeconds);
         }
         setError(err instanceof Error ? err.message : 'Unable to load games.');
+        setRawGamesState([]);
         setAnalyzedGames([]);
+        setTotalMatchingRaw(0);
+        setLoadingGames(false);
+        setScanProgress('');
         return 0;
-      } finally {
-        if (!signal?.aborted) setLoadingGames(false);
       }
     },
-    []
+    [runAnalysis]
+  );
+
+  const loadAllTimeBatch = useCallback(
+    async (
+      username: string,
+      allArchiveUrls: string[],
+      startIdx: number,
+      existingGames: ChessComGame[],
+      tc: 'all' | 'blitz' | 'rapid' | 'bullet' | 'daily',
+      signal?: AbortSignal
+    ) => {
+      const slice = allArchiveUrls.slice(startIdx, startIdx + BATCH_MONTHS);
+      if (slice.length === 0) return;
+      setLoadingGames(true);
+      setError(null);
+      setScanProgress(
+        startIdx === 0
+          ? `Scanning ${slice.length} archive months...`
+          : `Loading ${slice.length} older months...`
+      );
+      try {
+        const batch = await fetchArchivesBatch(username, slice, {
+          concurrency: 3,
+          signal,
+          onProgress: (completed, total, gamesSoFar) => {
+            if (!signal?.aborted) {
+              setScanProgress(
+                `Scanning archive ${startIdx + completed}/${allArchiveUrls.length} (${existingGames.length + gamesSoFar} games)...`
+              );
+            }
+          },
+        });
+        if (signal?.aborted) return;
+
+        // Deduplicate merged games by URL
+        const byUrl = new Map<string, ChessComGame>();
+        for (const g of existingGames) {
+          if (g.url && g.rules === 'chess' && g.pgn) byUrl.set(g.url, g);
+        }
+        for (const g of batch.games) {
+          if (g.url && g.rules === 'chess' && g.pgn) byUrl.set(g.url, g);
+        }
+        const merged = Array.from(byUrl.values());
+        setRawGamesState(merged);
+        setScannedMonthsCount(Math.min(allArchiveUrls.length, startIdx + batch.fetchedMonths));
+
+        if (batch.rateLimited) {
+          setCooldownSeconds(batch.retryAfterSeconds);
+          setError(
+            `Chess.com rate limit reached after ${startIdx + batch.fetchedMonths} months — showing ${merged.length} games loaded so far.`
+          );
+        }
+
+        await runAnalysis(username, merged, tc, signal);
+      } catch (err) {
+        if (signal?.aborted) return;
+        if (err instanceof ChessComRateLimitError) {
+          setCooldownSeconds(err.retryAfterSeconds);
+        }
+        setError(err instanceof Error ? err.message : 'Unable to scan archive history.');
+        setLoadingGames(false);
+        setScanProgress('');
+      }
+    },
+    [runAnalysis]
   );
 
   const scanPlayer = useCallback(
@@ -202,6 +327,7 @@ export function GameScanner({
       }
 
       if (abortRef.current) abortRef.current.abort();
+      if (analyzeAbortRef.current) analyzeAbortRef.current.abort();
       const controller = new AbortController();
       abortRef.current = controller;
 
@@ -213,6 +339,11 @@ export function GameScanner({
       setStats(null);
       setArchives([]);
       setSelectedArchive('');
+      setRawGamesState([]);
+      setScannedMonthsCount(0);
+      setTotalMatchingRaw(0);
+      setScanProgress('');
+      setTimeClassFilter('all');
       setAnalyzedGames([]);
       setSelectedGameId(null);
 
@@ -236,19 +367,24 @@ export function GameScanner({
 
         setProfile(prof);
         setStats(st);
-        const recentFirst = [...arch].reverse().slice(0, 18);
-        setArchives(recentFirst);
+        const allArchives = [...arch].reverse();
+        setArchives(allArchives);
+        setLoading(false);
 
-        if (recentFirst.length > 0) {
-          setSelectedArchive(recentFirst[0]);
-          const count = await loadMonthGames(clean, recentFirst[0], controller.signal);
-          // If the brand-new current month has 0 valid standard games, auto-fallback to the previous month
-          if (count === 0 && recentFirst.length > 1 && !controller.signal.aborted) {
-            setSelectedArchive(recentFirst[1]);
-            await loadMonthGames(clean, recentFirst[1], controller.signal);
-          }
-        } else {
+        if (allArchives.length === 0) {
           setError('No game archives found for this player.');
+        } else if (allArchives.length <= AUTO_ALL_THRESHOLD) {
+          // Small/medium account: automatically scan ALL archives so older Blitz/Rapid games show up immediately
+          setSelectedArchive(ALL_ARCHIVES);
+          await loadAllTimeBatch(clean, allArchives, 0, [], 'all', controller.signal);
+        } else {
+          // Veteran/GM account: load newest active month immediately; user can click All Time anytime
+          setSelectedArchive(allArchives[0]);
+          const count = await loadMonthGames(clean, allArchives[0], 'all', controller.signal);
+          if (count === 0 && allArchives.length > 1 && !controller.signal.aborted) {
+            setSelectedArchive(allArchives[1]);
+            await loadMonthGames(clean, allArchives[1], 'all', controller.signal);
+          }
         }
       } catch (err) {
         if (controller.signal.aborted) return;
@@ -260,7 +396,7 @@ export function GameScanner({
         if (!controller.signal.aborted) setLoading(false);
       }
     },
-    [loadMonthGames]
+    [loadAllTimeBatch, loadMonthGames]
   );
 
   // Auto-load from ?user= query param or last scanned username in sessionStorage
@@ -278,13 +414,24 @@ export function GameScanner({
     }
     return () => {
       if (abortRef.current) abortRef.current.abort();
+      if (analyzeAbortRef.current) analyzeAbortRef.current.abort();
     };
   }, [scanPlayer]);
 
-  const timeFilteredGames = useMemo(() => {
-    if (timeClassFilter === 'all') return analyzedGames;
-    return analyzedGames.filter((g) => g.timeClass === timeClassFilter);
-  }, [analyzedGames, timeClassFilter]);
+  const rawTimeClassCounts = useMemo(() => {
+    const counts = { all: 0, blitz: 0, rapid: 0, bullet: 0, daily: 0 };
+    for (const g of rawGamesState) {
+      if (g.rules !== 'chess' || !g.pgn) continue;
+      counts.all += 1;
+      if (g.time_class === 'blitz') counts.blitz += 1;
+      else if (g.time_class === 'rapid') counts.rapid += 1;
+      else if (g.time_class === 'bullet') counts.bullet += 1;
+      else if (g.time_class === 'daily') counts.daily += 1;
+    }
+    return counts;
+  }, [rawGamesState]);
+
+  const timeFilteredGames = analyzedGames;
 
   const dna = useMemo(() => aggregateStructureDNA(timeFilteredGames), [timeFilteredGames]);
 
@@ -394,15 +541,46 @@ export function GameScanner({
   const handleArchiveChange = useCallback(
     (nextUrl: string) => {
       setSelectedArchive(nextUrl);
-      if (activeUsername) {
-        if (abortRef.current) abortRef.current.abort();
-        const controller = new AbortController();
-        abortRef.current = controller;
-        void loadMonthGames(activeUsername, nextUrl, controller.signal);
+      if (!activeUsername) return;
+      if (abortRef.current) abortRef.current.abort();
+      const controller = new AbortController();
+      abortRef.current = controller;
+
+      if (nextUrl === ALL_ARCHIVES) {
+        void loadAllTimeBatch(activeUsername, archives, 0, [], timeClassFilter, controller.signal);
+      } else {
+        void loadMonthGames(activeUsername, nextUrl, timeClassFilter, controller.signal);
       }
     },
-    [activeUsername, loadMonthGames]
+    [activeUsername, archives, loadAllTimeBatch, loadMonthGames, timeClassFilter]
   );
+
+  const handleLoadOlderMonths = useCallback(() => {
+    if (!activeUsername || scannedMonthsCount >= archives.length) return;
+    if (abortRef.current) abortRef.current.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    setSelectedArchive(ALL_ARCHIVES);
+    void loadAllTimeBatch(
+      activeUsername,
+      archives,
+      scannedMonthsCount,
+      rawGamesState,
+      timeClassFilter,
+      controller.signal
+    );
+  }, [activeUsername, archives, loadAllTimeBatch, rawGamesState, scannedMonthsCount, timeClassFilter]);
+
+  const handleTimeClassChange = useCallback(
+    (tc: 'all' | 'blitz' | 'rapid' | 'bullet' | 'daily') => {
+      setTimeClassFilter(tc);
+      if (!activeUsername || rawGamesState.length === 0) return;
+      void runAnalysis(activeUsername, rawGamesState, tc);
+    },
+    [activeUsername, rawGamesState, runAnalysis]
+  );
+
+  const remainingMonthsCount = Math.max(0, archives.length - scannedMonthsCount);
 
   const initials = (profile?.username ?? activeUsername ?? 'CP').slice(0, 2).toUpperCase();
 
@@ -484,12 +662,28 @@ export function GameScanner({
 
           {archives.length > 0 && (
             <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => handleArchiveChange(ALL_ARCHIVES)}
+                disabled={loadingGames}
+                className={`rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap ${
+                  selectedArchive === ALL_ARCHIVES
+                    ? 'border-violet-400/60 bg-violet-500/25 text-violet-200'
+                    : 'border-white/10 bg-[#0f1115] text-slate-300 hover:border-violet-400/40 hover:text-white'
+                }`}
+              >
+                All Time
+              </button>
+
               <select
                 value={selectedArchive}
                 onChange={(e) => handleArchiveChange(e.target.value)}
                 aria-label="Select archive month"
                 className="rounded-lg border border-white/10 bg-[#0f1115] px-2.5 py-1.5 text-[11px] font-medium text-slate-200 focus:border-violet-400/60 focus:outline-none cursor-pointer"
               >
+                <option value={ALL_ARCHIVES}>
+                  All Time ({archives.length} months)
+                </option>
                 {archives.map((url) => {
                   const p = parseArchiveYearMonth(url);
                   if (!p) return null;
@@ -501,21 +695,36 @@ export function GameScanner({
                 })}
               </select>
 
-              <div className="inline-flex rounded-lg border border-white/10 bg-[#0f1115] p-0.5">
-                {(['all', 'blitz', 'rapid', 'bullet', 'daily'] as const).map((tc) => (
-                  <button
-                    key={tc}
-                    type="button"
-                    onClick={() => setTimeClassFilter(tc)}
-                    className={`rounded px-2 py-1 text-[10px] font-semibold capitalize transition-colors cursor-pointer ${
-                      timeClassFilter === tc
-                        ? 'bg-violet-500/25 text-violet-200'
-                        : 'text-slate-400 hover:text-slate-200'
-                    }`}
-                  >
-                    {tc}
-                  </button>
-                ))}
+              {selectedArchive === ALL_ARCHIVES && remainingMonthsCount > 0 && (
+                <button
+                  type="button"
+                  onClick={handleLoadOlderMonths}
+                  disabled={loadingGames}
+                  className="rounded-lg border border-sky-400/40 bg-sky-500/15 px-2.5 py-1.5 text-[11px] font-semibold text-sky-200 hover:bg-sky-500/25 disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                >
+                  Load Older ({remainingMonthsCount} left)
+                </button>
+              )}
+
+              <div className="inline-flex flex-wrap rounded-lg border border-white/10 bg-[#0f1115] p-0.5">
+                {(['all', 'blitz', 'rapid', 'bullet', 'daily'] as const).map((tc) => {
+                  const count = rawTimeClassCounts[tc];
+                  return (
+                    <button
+                      key={tc}
+                      type="button"
+                      onClick={() => handleTimeClassChange(tc)}
+                      className={`rounded px-2 py-1 text-[10px] font-semibold capitalize transition-colors cursor-pointer whitespace-nowrap ${
+                        timeClassFilter === tc
+                          ? 'bg-violet-500/25 text-violet-200'
+                          : 'text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      {tc}
+                      {rawGamesState.length > 0 ? ` (${count})` : ''}
+                    </button>
+                  );
+                })}
               </div>
             </div>
           )}
@@ -577,7 +786,8 @@ export function GameScanner({
           <div className="text-xs font-medium">
             {loading
               ? `Fetching profile & archives for ${activeUsername}...`
-              : `Analyzing recent games for pawn structures & ≤7-piece endgames...`}
+              : scanProgress ||
+                `Analyzing recent games for pawn structures & ≤7-piece endgames...`}
           </div>
         </section>
       )}
@@ -650,11 +860,21 @@ export function GameScanner({
               </div>
 
               <div className="flex items-center justify-between text-[11px] text-slate-400 border-t border-white/5 pt-2">
-                <span>{timeFilteredGames.length} games analyzed</span>
+                <span>
+                  {totalMatchingRaw > timeFilteredGames.length
+                    ? `Latest ${timeFilteredGames.length} of ${totalMatchingRaw} games`
+                    : `${timeFilteredGames.length} games analyzed`}
+                </span>
                 <span className="font-mono text-emerald-300">
                   {dna.totalWithEndgame} ≤7pc endgames
                 </span>
               </div>
+              {scanProgress && (
+                <div className="flex items-center gap-1.5 text-[10px] text-violet-300 font-medium">
+                  <Loader2 className="h-3 w-3 animate-spin shrink-0" />
+                  <span className="truncate">{scanProgress}</span>
+                </div>
+              )}
             </div>
 
             {/* Games Feed */}
@@ -699,8 +919,37 @@ export function GameScanner({
 
               <div className="space-y-1 max-h-[420px] xl:max-h-none overflow-y-auto pr-0.5">
                 {visibleGames.length === 0 ? (
-                  <div className="rounded-lg border border-white/5 bg-[#0f1115] p-4 text-center text-[11px] text-slate-500">
-                    {loadingGames ? 'Loading games...' : 'No games match the current filter.'}
+                  <div className="rounded-lg border border-white/5 bg-[#0f1115] p-4 text-center text-[11px] text-slate-400 space-y-2.5">
+                    <div>
+                      {loadingGames
+                        ? scanProgress || 'Loading games...'
+                        : timeClassFilter !== 'all'
+                          ? selectedArchive !== ALL_ARCHIVES
+                            ? `No ${timeClassFilter} games in this month.`
+                            : remainingMonthsCount > 0
+                              ? `No ${timeClassFilter} games in the ${scannedMonthsCount} scanned months.`
+                              : `No ${timeClassFilter} games found in your history.`
+                          : 'No games match the current filter.'}
+                    </div>
+                    {!loadingGames &&
+                      timeClassFilter !== 'all' &&
+                      (selectedArchive !== ALL_ARCHIVES ? (
+                        <button
+                          type="button"
+                          onClick={() => handleArchiveChange(ALL_ARCHIVES)}
+                          className="inline-flex items-center gap-1 rounded-md border border-violet-400/50 bg-violet-500/20 px-2.5 py-1 text-[11px] font-semibold text-violet-200 hover:bg-violet-500/30 cursor-pointer"
+                        >
+                          Scan All Time History
+                        </button>
+                      ) : remainingMonthsCount > 0 ? (
+                        <button
+                          type="button"
+                          onClick={handleLoadOlderMonths}
+                          className="inline-flex items-center gap-1 rounded-md border border-sky-400/40 bg-sky-500/15 px-2.5 py-1 text-[11px] font-semibold text-sky-200 hover:bg-sky-500/25 cursor-pointer"
+                        >
+                          Load Older Months ({remainingMonthsCount} left)
+                        </button>
+                      ) : null)}
                   </div>
                 ) : (
                   visibleGames.map((g) => {

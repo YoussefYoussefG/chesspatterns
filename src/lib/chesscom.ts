@@ -140,7 +140,8 @@ async function fetchJsonCached<T>(
   url: string,
   ttlMs: number,
   signal?: AbortSignal,
-  notFoundMessage = 'Player not found on Chess.com.'
+  notFoundMessage = 'Player not found on Chess.com.',
+  persist = true
 ): Promise<T> {
   hydrateCache();
 
@@ -183,7 +184,9 @@ async function fetchJsonCached<T>(
 
       const data = (await res.json()) as T;
       memoryCache.set(url, { data, expiresAt: Date.now() + ttlMs });
-      persistCache();
+      if (persist) {
+        persistCache();
+      }
       return data;
     } finally {
       inFlight.delete(url);
@@ -262,9 +265,72 @@ export async function fetchPlayerGamesByMonth(
     `https://api.chess.com/pub/player/${username}/games/${year}/${mm}`,
     ttl,
     signal,
-    `No games found for ${year}-${mm}.`
+    `No games found for ${year}-${mm}.`,
+    false
   );
   return Array.isArray(res.games) ? res.games : [];
+}
+
+export async function fetchArchivesBatch(
+  rawUsername: string,
+  archiveUrls: string[],
+  options?: {
+    concurrency?: number;
+    signal?: AbortSignal;
+    onProgress?: (completed: number, total: number, gamesSoFar: number) => void;
+  }
+): Promise<{
+  games: ChessComGame[];
+  fetchedMonths: number;
+  rateLimited: boolean;
+  retryAfterSeconds: number;
+}> {
+  const username = requireValidUsername(rawUsername);
+  const concurrency = Math.max(1, Math.min(6, options?.concurrency ?? 3));
+  const signal = options?.signal;
+  const total = archiveUrls.length;
+  const byUrl = new Map<string, ChessComGame>();
+  let completed = 0;
+  let rateLimited = false;
+  let retryAfterSeconds = 0;
+
+  for (let i = 0; i < total; i += concurrency) {
+    if (signal?.aborted) break;
+    const wave = archiveUrls.slice(i, i + concurrency);
+    const results = await Promise.allSettled(
+      wave.map(async (url) => {
+        const parsed = parseArchiveYearMonth(url);
+        if (!parsed) return [];
+        return fetchPlayerGamesByMonth(username, parsed.year, parsed.month, signal);
+      })
+    );
+
+    for (const r of results) {
+      if (r.status === 'fulfilled') {
+        completed += 1;
+        for (const g of r.value) {
+          if (g.url && !byUrl.has(g.url)) {
+            byUrl.set(g.url, g);
+          }
+        }
+      } else if (r.reason instanceof ChessComRateLimitError) {
+        rateLimited = true;
+        retryAfterSeconds = Math.max(retryAfterSeconds, r.reason.retryAfterSeconds);
+      } else {
+        completed += 1;
+      }
+    }
+
+    options?.onProgress?.(completed, total, byUrl.size);
+    if (rateLimited) break;
+  }
+
+  return {
+    games: Array.from(byUrl.values()),
+    fetchedMonths: completed,
+    rateLimited,
+    retryAfterSeconds,
+  };
 }
 
 export function parseArchiveYearMonth(archiveUrl: string): { year: number; month: number; label: string } | null {

@@ -279,6 +279,49 @@ export function analyzeGamesBatch(
   return analyzed;
 }
 
+export async function analyzeGamesBatchAsync(
+  games: ChessComGame[],
+  targetUsername: string,
+  options?: {
+    maxGames?: number;
+    timeClass?: 'all' | 'blitz' | 'rapid' | 'bullet' | 'daily';
+    signal?: AbortSignal;
+    onProgress?: (processed: number, total: number) => void;
+  }
+): Promise<{ analyzed: AnalyzedGame[]; totalMatchingRaw: number }> {
+  const maxGames = options?.maxGames ?? 200;
+  const timeClass = options?.timeClass ?? 'all';
+  const signal = options?.signal;
+
+  const matching = games
+    .filter((g) => {
+      if (g.rules !== 'chess' || !g.pgn) return false;
+      if (timeClass !== 'all' && g.time_class !== timeClass) return false;
+      return true;
+    })
+    .sort((a, b) => (b.end_time ?? 0) - (a.end_time ?? 0));
+
+  const totalMatchingRaw = matching.length;
+  const slice = matching.slice(0, maxGames);
+  const analyzed: AnalyzedGame[] = [];
+  const CHUNK_SIZE = 10;
+
+  for (let i = 0; i < slice.length; i += CHUNK_SIZE) {
+    if (signal?.aborted) break;
+    const chunk = slice.slice(i, i + CHUNK_SIZE);
+    for (const g of chunk) {
+      const res = extractMovesAndAnalyzeGame(g, targetUsername);
+      if (res) analyzed.push(res);
+    }
+    options?.onProgress?.(Math.min(i + chunk.length, slice.length), slice.length);
+    if (i + CHUNK_SIZE < slice.length) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+  }
+
+  return { analyzed, totalMatchingRaw };
+}
+
 export function aggregateStructureDNA(games: AnalyzedGame[]): StructureDNAReport {
   const buckets = new Map<
     string,
