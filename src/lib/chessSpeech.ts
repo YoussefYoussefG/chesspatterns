@@ -1,5 +1,23 @@
 'use client';
 
+import { getStoredUserGeminiKey } from '@/lib/chessAi';
+
+export type VoicePresetId = 'aoede' | 'kore' | 'puck' | 'fenrir' | 'arabic';
+
+export interface VoicePreset {
+  id: VoicePresetId;
+  label: string;
+  tag: string;
+}
+
+export const VOICE_PRESETS: VoicePreset[] = [
+  { id: 'aoede', label: 'Aoede', tag: 'Warm AI' },
+  { id: 'kore', label: 'Kore', tag: 'British' },
+  { id: 'puck', label: 'Puck', tag: 'Upbeat' },
+  { id: 'fenrir', label: 'Fenrir', tag: 'Calm GM' },
+  { id: 'arabic', label: 'Arabic', tag: 'العربية' },
+];
+
 const PIECE_WORDS: Record<string, string> = {
   K: 'King',
   Q: 'Queen',
@@ -8,14 +26,24 @@ const PIECE_WORDS: Record<string, string> = {
   N: 'Knight',
 };
 
+const MAX_CLIENT_CACHE = 30;
+const blobUrlCache = new Map<string, string>();
+let activeAudio: HTMLAudioElement | null = null;
+let activeFetchCtrl: AbortController | null = null;
+
 /**
- * Converts chess notation and markdown into natural spoken English
- * so Web Speech TTS sounds like a real chess coach instead of reading punctuation.
+ * Converts chess notation and markdown into natural spoken English/Arabic
+ * so neural voices sound like a human chess coach instead of reading symbols.
  */
 export function chessTextToSpeech(input: string): string {
-  // If text contains Arabic, strip markdown/move numbers only and keep Arabic natural
-  if (/[\u0600-\u06FF]/.test(input)) {
-    return input
+  // Strip internal fallback setup hints so the coach only speaks chess advice
+  let cleaned = input
+    .replace(/Enable Gemini AI Logic[^.]*\.?/gi, '')
+    .replace(/Using instant Stockfish Engine Coach fallback[^.]*\.?/gi, '')
+    .trim();
+
+  if (/[\u0600-\u06FF]/.test(cleaned)) {
+    return cleaned
       .replace(/[*_`#>]+/g, ' ')
       .replace(/\b\d+\.\.\./g, ' ')
       .replace(/\b\d+\./g, ' ')
@@ -23,14 +51,16 @@ export function chessTextToSpeech(input: string): string {
       .trim();
   }
 
-  let s = input
-    // Strip markdown formatting
+  cleaned = cleaned
     .replace(/```[\s\S]*?```/g, ' ')
     .replace(/[*_`#>~]/g, ' ')
     .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
     .replace(/^[-•]\s+/gm, '')
     // Mate scores like M3, -M2
     .replace(/(-?)M(\d+)\b/g, (_, sign, n) => `${sign ? 'Black ' : 'White '}mate in ${n}`)
+    // Numeric evaluations like +1.11 or -0.85
+    .replace(/\+(\d+)\.(\d+)/g, (_, a, b) => `plus ${a}.${b.slice(0, 1)}`)
+    .replace(/(?<![a-zA-Z0-9])-(\d+)\.(\d+)/g, (_, a, b) => `minus ${a}.${b.slice(0, 1)}`)
     // Castling
     .replace(/\bO-O-O\b|\b0-0-0\b/g, 'castles queenside')
     .replace(/\bO-O\b|\b0-0\b/g, 'castles kingside')
@@ -59,49 +89,133 @@ export function chessTextToSpeech(input: string): string {
       const end = ch === '#' ? ', checkmate' : ch === '+' ? ', check' : '';
       return `${f} takes ${sq}${end}`;
     })
-    // Collapse whitespace
+    // Em dashes -> natural pause
+    .replace(/\s*—\s*/g, ', ')
     .replace(/\s+/g, ' ')
     .trim();
 
-  // Clean stray double commas/periods
-  s = s.replace(/\s+([,.!?])/g, '$1').replace(/,{2,}/g, ',');
-  return s;
+  return cleaned.replace(/\s+([,.!?])/g, '$1').replace(/,{2,}/g, ',');
 }
 
 export function isSpeechSupported(): boolean {
-  return typeof window !== 'undefined' && 'speechSynthesis' in window;
+  return typeof window !== 'undefined' && typeof Audio !== 'undefined';
 }
 
 export function stopAllSpeech(): void {
-  if (!isSpeechSupported()) return;
-  try {
-    window.speechSynthesis.cancel();
-  } catch {
-    // ignore
+  if (activeFetchCtrl) {
+    try {
+      activeFetchCtrl.abort();
+    } catch {
+      // ignore
+    }
+    activeFetchCtrl = null;
+  }
+  if (activeAudio) {
+    try {
+      activeAudio.pause();
+      activeAudio.currentTime = 0;
+    } catch {
+      // ignore
+    }
+    activeAudio = null;
+  }
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    try {
+      window.speechSynthesis.cancel();
+    } catch {
+      // ignore
+    }
   }
 }
 
-function pickVoice(text: string): SpeechSynthesisVoice | null {
-  if (!isSpeechSupported()) return null;
-  const voices = window.speechSynthesis.getVoices();
-  if (!voices || voices.length === 0) return null;
+function getClientCacheKey(spoken: string, voice: VoicePresetId, rate: number): string {
+  return `${voice}|${rate.toFixed(2)}|${spoken}`;
+}
 
-  const isArabic = /[\u0600-\u06FF]/.test(text);
-  if (isArabic) {
-    return voices.find((v) => v.lang.toLowerCase().startsWith('ar')) ?? null;
+async function fetchNeuralAudioUrl(
+  spoken: string,
+  voice: VoicePresetId,
+  rate: number,
+  signal?: AbortSignal
+): Promise<string> {
+  const key = getClientCacheKey(spoken, voice, rate);
+  const hit = blobUrlCache.get(key);
+  if (hit) {
+    blobUrlCache.delete(key);
+    blobUrlCache.set(key, hit);
+    return hit;
   }
 
-  return (
-    voices.find((v) => /natural|neural|samantha|google us english/i.test(v.name) && v.lang.startsWith('en')) ??
-    voices.find((v) => v.lang === 'en-US') ??
-    voices.find((v) => v.lang.startsWith('en')) ??
-    voices[0]
-  );
+  const userGeminiKey = getStoredUserGeminiKey();
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (userGeminiKey) {
+    headers['x-gemini-api-key'] = userGeminiKey;
+  }
+
+  const res = await fetch('/api/tts', {
+    method: 'POST',
+    headers,
+    signal,
+    body: JSON.stringify({ text: spoken, voice }),
+  });
+
+  if (!res.ok) {
+    throw new Error(`TTS HTTP ${res.status}`);
+  }
+
+  const blob = await res.blob();
+  if (blob.size === 0) {
+    throw new Error('Empty audio blob');
+  }
+
+  const objectUrl = URL.createObjectURL(blob);
+  blobUrlCache.set(key, objectUrl);
+  if (blobUrlCache.size > MAX_CLIENT_CACHE) {
+    const oldestKey = blobUrlCache.keys().next().value;
+    if (oldestKey) {
+      const oldUrl = blobUrlCache.get(oldestKey);
+      if (oldUrl) URL.revokeObjectURL(oldUrl);
+      blobUrlCache.delete(oldestKey);
+    }
+  }
+  return objectUrl;
+}
+
+function fallbackBrowserSpeak(
+  spoken: string,
+  rate: number,
+  onStart?: () => void,
+  onEnd?: () => void
+) {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+    onEnd?.();
+    return;
+  }
+  const utter = new SpeechSynthesisUtterance(spoken);
+  utter.rate = rate;
+  const isArabic = /[\u0600-\u06FF]/.test(spoken);
+  const voices = window.speechSynthesis.getVoices();
+  const pick = isArabic
+    ? voices.find((v) => v.lang.toLowerCase().startsWith('ar'))
+    : voices.find((v) => v.lang === 'en-US') ?? voices.find((v) => v.lang.startsWith('en'));
+  if (pick) {
+    utter.voice = pick;
+    utter.lang = pick.lang;
+  }
+  if (onStart) utter.onstart = onStart;
+  utter.onend = () => onEnd?.();
+  utter.onerror = () => onEnd?.();
+  try {
+    window.speechSynthesis.speak(utter);
+  } catch {
+    onEnd?.();
+  }
 }
 
 export function speakText(
   rawText: string,
   options?: {
+    voice?: VoicePresetId;
     rate?: number;
     onStart?: () => void;
     onEnd?: () => void;
@@ -111,46 +225,73 @@ export function speakText(
   const spoken = chessTextToSpeech(rawText);
   if (!spoken) return;
 
+  const voice = options?.voice ?? 'aoede';
+  const rate = options?.rate ?? 1.0;
+
   stopAllSpeech();
-  const utter = new SpeechSynthesisUtterance(spoken);
-  utter.rate = options?.rate ?? 1.05;
-  utter.pitch = 1.0;
+  const ctrl = new AbortController();
+  activeFetchCtrl = ctrl;
 
-  const voice = pickVoice(spoken);
-  if (voice) {
-    utter.voice = voice;
-    utter.lang = voice.lang;
-  } else {
-    utter.lang = /[\u0600-\u06FF]/.test(spoken) ? 'ar-EG' : 'en-US';
-  }
+  void (async () => {
+    try {
+      options?.onStart?.();
+      const url = await fetchNeuralAudioUrl(spoken, voice, rate, ctrl.signal);
+      if (ctrl.signal.aborted) return;
 
-  if (options?.onStart) utter.onstart = options.onStart;
-  if (options?.onEnd) {
-    utter.onend = options.onEnd;
-    utter.onerror = options.onEnd;
-  }
+      const audio = new Audio(url);
+      audio.playbackRate = rate;
+      activeAudio = audio;
+      audio.onended = () => {
+        if (activeAudio === audio) activeAudio = null;
+        options?.onEnd?.();
+      };
+      audio.onerror = () => {
+        if (activeAudio === audio) activeAudio = null;
+        options?.onEnd?.();
+      };
+      await audio.play();
+    } catch {
+      if (ctrl.signal.aborted) return;
+      fallbackBrowserSpeak(spoken, rate, undefined, options?.onEnd);
+    } finally {
+      if (activeFetchCtrl === ctrl) activeFetchCtrl = null;
+    }
+  })();
+}
 
-  try {
-    window.speechSynthesis.speak(utter);
-  } catch {
-    options?.onEnd?.();
-  }
+interface QueuedChunk {
+  spoken: string;
+  urlPromise: Promise<string>;
 }
 
 /**
- * Buffers streamed LLM text chunks and speaks each completed sentence
- * immediately so the coach talks in real time while writing.
+ * Buffers streamed LLM text into natural sentence chunks and pipelines
+ * neural MP3 prefetching so chunk N+1 is ready before chunk N finishes.
  */
 export class StreamingSpeechQueue {
   private buffer = '';
+  private voice: VoicePresetId;
   private rate: number;
   private active = true;
-  private pending = 0;
+  private playing = false;
+  private firstChunkSent = false;
+  private queue: QueuedChunk[] = [];
+  private currentAudio: HTMLAudioElement | null = null;
+  private abortCtrl = new AbortController();
   private onSpeakingChange?: (speaking: boolean) => void;
 
-  constructor(options?: { rate?: number; onSpeakingChange?: (speaking: boolean) => void }) {
-    this.rate = options?.rate ?? 1.05;
+  constructor(options?: {
+    voice?: VoicePresetId;
+    rate?: number;
+    onSpeakingChange?: (speaking: boolean) => void;
+  }) {
+    this.voice = options?.voice ?? 'aoede';
+    this.rate = options?.rate ?? 1.0;
     this.onSpeakingChange = options?.onSpeakingChange;
+  }
+
+  public setVoice(voice: VoicePresetId) {
+    this.voice = voice;
   }
 
   public setRate(rate: number) {
@@ -161,14 +302,14 @@ export class StreamingSpeechQueue {
     if (!this.active || !isSpeechSupported()) return;
     this.buffer += delta;
 
-    // Split on sentence boundaries (. ! ? or newline) when followed by whitespace/end
-    const match = this.buffer.match(/^([\s\S]*?(?:[.!?]+(?=\s|\n)|[\n]{2,}))([\s\S]*)$/);
-    if (match) {
-      const sentence = match[1].trim();
+    // Emit the first chunk eagerly on the first sentence boundary for snappy start;
+    // subsequent chunks group ~130-220 chars for smooth conversational prosody.
+    const minLen = this.firstChunkSent ? 120 : 40;
+    const match = this.buffer.match(/^([\s\S]*?(?:[.!?]+(?=\s|\n)|\n{2,}))([\s\S]*)$/);
+    if (match && match[1].trim().length >= minLen) {
+      const chunk = match[1].trim();
       this.buffer = match[2];
-      if (sentence.length >= 6) {
-        this.enqueue(sentence);
-      }
+      this.enqueueChunk(chunk);
     }
   }
 
@@ -177,51 +318,89 @@ export class StreamingSpeechQueue {
     const tail = this.buffer.trim();
     this.buffer = '';
     if (tail.length > 0) {
-      this.enqueue(tail);
+      this.enqueueChunk(tail);
     }
   }
 
   public cancel() {
     this.active = false;
     this.buffer = '';
-    this.pending = 0;
+    this.queue = [];
+    this.abortCtrl.abort();
+    if (this.currentAudio) {
+      try {
+        this.currentAudio.pause();
+        this.currentAudio.currentTime = 0;
+      } catch {
+        // ignore
+      }
+      this.currentAudio = null;
+    }
+    this.playing = false;
     this.onSpeakingChange?.(false);
     stopAllSpeech();
   }
 
-  private enqueue(rawSentence: string) {
-    const spoken = chessTextToSpeech(rawSentence);
-    if (!spoken || spoken.length < 2) return;
+  private enqueueChunk(rawChunk: string) {
+    const spoken = chessTextToSpeech(rawChunk);
+    if (!spoken || spoken.length < 3) return;
+    this.firstChunkSent = true;
 
-    const utter = new SpeechSynthesisUtterance(spoken);
-    utter.rate = this.rate;
-    const voice = pickVoice(spoken);
-    if (voice) {
-      utter.voice = voice;
-      utter.lang = voice.lang;
-    } else {
-      utter.lang = /[\u0600-\u06FF]/.test(spoken) ? 'ar-EG' : 'en-US';
+    const urlPromise = fetchNeuralAudioUrl(
+      spoken,
+      this.voice,
+      this.rate,
+      this.abortCtrl.signal
+    );
+    this.queue.push({ spoken, urlPromise });
+
+    if (!this.playing) {
+      void this.drain();
     }
+  }
 
-    this.pending += 1;
-    if (this.pending === 1) {
-      this.onSpeakingChange?.(true);
-    }
-
-    const done = () => {
-      this.pending = Math.max(0, this.pending - 1);
-      if (this.pending === 0) {
-        this.onSpeakingChange?.(false);
-      }
-    };
-
-    utter.onend = done;
-    utter.onerror = done;
+  private async drain() {
+    if (this.playing) return;
+    this.playing = true;
+    this.onSpeakingChange?.(true);
 
     try {
-      window.speechSynthesis.speak(utter);
-    } catch {
-      done();
+      while (this.active && this.queue.length > 0) {
+        const item = this.queue.shift()!;
+        try {
+          const url = await item.urlPromise;
+          if (!this.active) break;
+          await new Promise<void>((resolve) => {
+            const audio = new Audio(url);
+            audio.playbackRate = this.rate;
+            this.currentAudio = audio;
+            activeAudio = audio;
+            audio.onended = () => {
+              if (this.currentAudio === audio) this.currentAudio = null;
+              if (activeAudio === audio) activeAudio = null;
+              resolve();
+            };
+            audio.onerror = () => {
+              if (this.currentAudio === audio) this.currentAudio = null;
+              if (activeAudio === audio) activeAudio = null;
+              resolve();
+            };
+            void audio.play().catch(() => {
+              if (this.currentAudio === audio) this.currentAudio = null;
+              if (activeAudio === audio) activeAudio = null;
+              resolve();
+            });
+          });
+        } catch {
+          if (!this.active) break;
+          await new Promise<void>((resolve) => {
+            fallbackBrowserSpeak(item.spoken, this.rate, undefined, resolve);
+          });
+        }
+      }
+    } finally {
+      this.playing = false;
+      this.onSpeakingChange?.(false);
     }
   }
 }

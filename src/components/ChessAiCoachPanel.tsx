@@ -32,6 +32,8 @@ import {
   speakText,
   stopAllSpeech,
   StreamingSpeechQueue,
+  VOICE_PRESETS,
+  type VoicePresetId,
 } from '@/lib/chessSpeech';
 import {
   formatEvalScore,
@@ -41,6 +43,7 @@ import {
 
 const VOICE_ENABLED_KEY = 'chesspatterns:voice-coach';
 const VOICE_RATE_KEY = 'chesspatterns:voice-rate';
+const VOICE_PRESET_KEY = 'chesspatterns:voice-preset';
 
 interface ChatMessage {
   id: string;
@@ -135,7 +138,8 @@ export function ChessAiCoachPanel({
 
   // Voice Coach Switch (persisted)
   const [voiceEnabled, setVoiceEnabled] = useState(false);
-  const [voiceRate, setVoiceRate] = useState(1.05);
+  const [voiceRate, setVoiceRate] = useState(1.0);
+  const [voicePreset, setVoicePreset] = useState<VoicePresetId>('aoede');
   const [speechSupported, setSpeechSupported] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [speakingMessageId, setSpeakingMessageId] = useState<string | null>(null);
@@ -171,6 +175,10 @@ export function ChessAiCoachPanel({
         const savedRate = Number(window.localStorage.getItem(VOICE_RATE_KEY));
         if (Number.isFinite(savedRate) && savedRate >= 0.8 && savedRate <= 1.5) {
           setVoiceRate(savedRate);
+        }
+        const savedPreset = window.localStorage.getItem(VOICE_PRESET_KEY) as VoicePresetId | null;
+        if (savedPreset && VOICE_PRESETS.some((p) => p.id === savedPreset)) {
+          setVoicePreset(savedPreset);
         }
       } catch {
         // ignore
@@ -231,6 +239,16 @@ export function ChessAiCoachPanel({
     speechQueueRef.current?.setRate(rate);
     try {
       window.localStorage.setItem(VOICE_RATE_KEY, String(rate));
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const handleVoicePresetChange = useCallback((preset: VoicePresetId) => {
+    setVoicePreset(preset);
+    speechQueueRef.current?.setVoice(preset);
+    try {
+      window.localStorage.setItem(VOICE_PRESET_KEY, preset);
     } catch {
       // ignore
     }
@@ -306,6 +324,7 @@ export function ChessAiCoachPanel({
       let queue: StreamingSpeechQueue | null = null;
       if (voiceEnabled && speechSupported) {
         queue = new StreamingSpeechQueue({
+          voice: voicePreset,
           rate: voiceRate,
           onSpeakingChange: (speaking) => {
             setIsSpeaking(speaking);
@@ -367,7 +386,7 @@ export function ChessAiCoachPanel({
         }
       }
     },
-    [coachContext, isDisabled, messages, speechSupported, voiceEnabled, voiceRate]
+    [coachContext, isDisabled, messages, speechSupported, voiceEnabled, voicePreset, voiceRate]
   );
 
   const handleStopAll = useCallback(() => {
@@ -390,6 +409,7 @@ export function ChessAiCoachPanel({
       }
       speechQueueRef.current?.cancel();
       speakText(msg.text, {
+        voice: voicePreset,
         rate: voiceRate,
         onStart: () => {
           setIsSpeaking(true);
@@ -401,7 +421,7 @@ export function ChessAiCoachPanel({
         },
       });
     },
-    [speakingMessageId, voiceRate]
+    [speakingMessageId, voicePreset, voiceRate]
   );
 
   const handleToggleMic = useCallback(() => {
@@ -587,7 +607,13 @@ export function ChessAiCoachPanel({
                 ) : (
                   <VolumeX className="h-3 w-3" />
                 )}
-                <span>{voiceEnabled ? (isSpeaking ? 'Speaking' : 'Speak ON') : 'Speak'}</span>
+                <span>
+                  {voiceEnabled
+                    ? isSpeaking
+                      ? `${VOICE_PRESETS.find((p) => p.id === voicePreset)?.label ?? 'Aoede'} · Speaking`
+                      : 'Speak ON'
+                    : 'Speak'}
+                </span>
               </button>
             )}
 
@@ -618,11 +644,42 @@ export function ChessAiCoachPanel({
 
         {/* Settings Popover (Optional BYOK Gemini key + Voice speed) */}
         {showSettings && (
-          <div className="rounded-lg border border-white/10 bg-[#0f1115] p-2.5 space-y-2 text-[11px]">
+          <div className="rounded-lg border border-white/10 bg-[#0f1115] p-2.5 space-y-2.5 text-[11px]">
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="text-slate-400 font-medium">Coach Voice</span>
+                <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[9px] font-semibold text-emerald-300">
+                  Studio / Natural
+                </span>
+              </div>
+              <div className="grid grid-cols-3 gap-1">
+                {VOICE_PRESETS.map((preset) => {
+                  const active = voicePreset === preset.id;
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => handleVoicePresetChange(preset.id)}
+                      className={`rounded-md border px-2 py-1 text-left transition-colors cursor-pointer ${
+                        active
+                          ? 'border-violet-400/60 bg-violet-500/20 text-white'
+                          : 'border-white/10 bg-[#151821] text-slate-300 hover:border-white/25'
+                      }`}
+                    >
+                      <div className="text-[10px] font-semibold leading-tight">{preset.label}</div>
+                      <div className="text-[9px] text-slate-400 leading-tight truncate">
+                        {preset.tag}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
             <div className="flex items-center justify-between gap-2">
               <span className="text-slate-400 font-medium">Voice Speed</span>
               <div className="inline-flex rounded border border-white/10 bg-[#151821] p-0.5">
-                {[0.95, 1.05, 1.2].map((r) => (
+                {[0.95, 1.0, 1.15].map((r) => (
                   <button
                     key={r}
                     type="button"
@@ -633,7 +690,7 @@ export function ChessAiCoachPanel({
                         : 'text-slate-400 hover:text-white'
                     }`}
                   >
-                    {r}x
+                    {r.toFixed(r === 1 ? 1 : 2).replace(/0$/, '')}x
                   </button>
                 ))}
               </div>
