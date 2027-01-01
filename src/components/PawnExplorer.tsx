@@ -113,6 +113,7 @@ export function PawnExplorer({
   const [linkCopied, setLinkCopied] = useState(false);
   const [gmReplayActive, setGmReplayActive] = useState(false);
   const [coachPreviewArrow, setCoachPreviewArrow] = useState<[Key, Key] | null>(null);
+  const [rightTab, setRightTab] = useState<'study' | 'coach' | 'detect'>('study');
 
   // Stockfish Evaluation Bar toggle (persisted)
   const [showEvalBar, setShowEvalBar] = useState(true);
@@ -464,12 +465,12 @@ export function PawnExplorer({
   return (
     <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[248px_minmax(0,1fr)_360px] gap-5 items-start">
       {/* LEFT SIDEBAR: Categorized Pawn Structures */}
-      <aside className="min-w-0 rounded-xl border border-white/10 bg-[#151821] p-3 lg:col-span-2 xl:col-span-1 xl:sticky xl:top-20 xl:max-h-[calc(100vh-6rem)] xl:overflow-y-auto">
+      <aside className="min-w-0 rounded-lg border border-[#2a2622] bg-[#181614] p-3 lg:col-span-2 xl:col-span-1 xl:sticky xl:top-20 xl:max-h-[calc(100vh-6rem)] xl:overflow-y-auto">
         <div className="mb-2 flex items-center justify-between px-2">
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-[#a39a90]">
             Pawn Structures
           </h2>
-          <span className="rounded-full bg-white/5 px-2 py-0.5 text-[11px] font-medium text-slate-400">
+          <span className="rounded-full bg-white/5 px-2 py-0.5 text-[11px] font-medium text-[#a39a90]">
             {pawnMasteredCount}/{PAWN_STRUCTURES.length}
           </span>
         </div>
@@ -485,7 +486,7 @@ export function PawnExplorer({
         <div className="space-y-4">
           {grouped.map(([category, items]) => (
             <div key={category}>
-              <div className="mb-1.5 px-2 text-[11px] font-medium text-slate-500">
+              <div className="mb-1.5 px-2 text-[11px] font-medium text-[#766d64]">
                 {category}
               </div>
               <div className="space-y-1">
@@ -501,8 +502,8 @@ export function PawnExplorer({
                       onClick={() => handleSelectStructure(item)}
                       className={`w-full rounded-lg border px-3 py-2.5 text-left transition-all cursor-pointer ${
                         active
-                          ? 'border-emerald-500/50 bg-emerald-500/10 text-white shadow-sm'
-                          : 'border-transparent bg-transparent text-slate-300 hover:border-white/10 hover:bg-white/[0.04]'
+                          ? 'border-[#d96b38] bg-[#211e1b] text-[#f2ece4] shadow-sm'
+                          : 'border-transparent bg-transparent text-[#c8bfb4] hover:border-[#2a2622] hover:bg-white/[0.04]'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
@@ -529,7 +530,7 @@ export function PawnExplorer({
                           />
                         )}
                       </div>
-                      <div className="mt-0.5 text-[11px] font-mono text-slate-500">
+                      <div className="mt-0.5 text-[11px] font-mono text-[#766d64]">
                         {item.ecoHint}
                       </div>
                     </button>
@@ -543,10 +544,10 @@ export function PawnExplorer({
 
       {/* CENTER: Board, EvalBar & Quick Toolbar */}
       <section className="min-w-0 flex flex-col items-center gap-3">
-        <div className="w-full max-w-[540px] min-h-[64px] flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#151821] px-3.5 py-2.5">
+        <div className="w-full max-w-[540px] min-h-[64px] flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 rounded-lg border border-[#2a2622] bg-[#181614] px-3.5 py-2.5">
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2 min-w-0">
-              <h1 className="text-base font-semibold text-white truncate">
+              <h1 className="font-serif text-lg font-medium text-[#f2ece4] truncate">
                 {activeStructure.name}
               </h1>
               {customLabel && (
@@ -555,7 +556,7 @@ export function PawnExplorer({
                 </span>
               )}
             </div>
-            <p className="text-xs text-slate-400 truncate">{activeStructure.category}</p>
+            <p className="text-xs text-[#a39a90] truncate">{activeStructure.category}</p>
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
@@ -565,7 +566,7 @@ export function PawnExplorer({
               className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
                 showEvalBar
                   ? 'border-sky-400/60 bg-sky-500/20 text-sky-200'
-                  : 'border-white/15 bg-white/5 text-slate-300 hover:bg-white/10'
+                  : 'border-[#3b352f] bg-white/5 text-[#c8bfb4] hover:bg-white/10'
               }`}
             >
               <Activity className="h-3.5 w-3.5" />
@@ -577,8 +578,8 @@ export function PawnExplorer({
               onClick={handleToggleSkeletonMode}
               className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
                 skeletonMode
-                  ? 'border-emerald-400/60 bg-emerald-500/20 text-emerald-200 shadow-sm shadow-emerald-950/50'
-                  : 'border-white/15 bg-white/5 text-slate-200 hover:bg-white/10'
+                  ? 'border-emerald-400/60 bg-[#211e1b] text-[#f2ece4] shadow-sm shadow-emerald-950/50'
+                  : 'border-[#3b352f] bg-white/5 text-[#e5ddd2] hover:bg-white/10'
               }`}
             >
               {skeletonMode ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
@@ -588,11 +589,11 @@ export function PawnExplorer({
         </div>
 
         {/* Interactive Move Sandbox Banner (fixed height to prevent board shifts) */}
-        <div className="w-full max-w-[540px] h-[40px] flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-[#151821] px-3 text-xs overflow-hidden">
+        <div className="w-full max-w-[540px] h-[40px] flex items-center justify-between gap-2 rounded-lg border border-[#2a2622] bg-[#181614] px-3 text-xs overflow-hidden">
           <div className="flex items-center gap-2 min-w-0 flex-1">
             <Move className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
             {moveChips.length === 0 ? (
-              <span className="text-slate-300 truncate">
+              <span className="text-[#c8bfb4] truncate">
                 {skeletonMode || isCustomPawnOnly
                   ? 'Skeleton Sandbox — move any pawn (← / → to step)'
                   : tryMode === 'free'
@@ -607,7 +608,7 @@ export function PawnExplorer({
                   className={`rounded px-1.5 py-0.5 font-mono text-[10px] shrink-0 cursor-pointer transition-colors ${
                     cursor === 0
                       ? 'bg-emerald-500/25 text-emerald-200 border border-emerald-400/50'
-                      : 'bg-white/5 text-slate-400 hover:text-white'
+                      : 'bg-white/5 text-[#a39a90] hover:text-[#f2ece4]'
                   }`}
                 >
                   Start
@@ -625,8 +626,8 @@ export function PawnExplorer({
                         isCurrent
                           ? 'bg-emerald-500/25 text-emerald-200 border border-emerald-400/50'
                           : isFuture
-                            ? 'bg-white/[0.03] text-slate-500 hover:text-slate-300'
-                            : 'bg-white/10 text-slate-200 hover:bg-white/15'
+                            ? 'bg-white/[0.03] text-[#766d64] hover:text-[#c8bfb4]'
+                            : 'bg-white/10 text-[#e5ddd2] hover:bg-white/15'
                       }`}
                     >
                       {frame.san}
@@ -638,14 +639,14 @@ export function PawnExplorer({
           </div>
 
           {!skeletonMode && !isCustomPawnOnly && (
-            <div className="inline-flex shrink-0 rounded-md border border-white/10 bg-[#0f1115] p-0.5">
+            <div className="inline-flex shrink-0 rounded-md border border-[#2a2622] bg-[#11100f] p-0.5">
               <button
                 type="button"
                 onClick={() => setTryMode('free')}
                 className={`rounded px-2 py-0.5 text-[11px] font-medium transition-colors cursor-pointer ${
                   tryMode === 'free'
-                    ? 'bg-emerald-500/20 text-emerald-200'
-                    : 'text-slate-400 hover:text-slate-200'
+                    ? 'bg-[#211e1b] text-[#f2ece4]'
+                    : 'text-[#a39a90] hover:text-[#e5ddd2]'
                 }`}
               >
                 Free Try
@@ -656,7 +657,7 @@ export function PawnExplorer({
                 className={`rounded px-2 py-0.5 text-[11px] font-medium transition-colors cursor-pointer ${
                   tryMode === 'turns'
                     ? 'bg-sky-500/20 text-sky-200'
-                    : 'text-slate-400 hover:text-slate-200'
+                    : 'text-[#a39a90] hover:text-[#e5ddd2]'
                 }`}
               >
                 Turns
@@ -698,14 +699,14 @@ export function PawnExplorer({
         <div className="w-full max-w-[540px] flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
             {/* Back / Forward Navigation Group */}
-            <div className="inline-flex items-center rounded-lg border border-white/10 bg-[#151821] p-0.5">
+            <div className="inline-flex items-center rounded-lg border border-[#2a2622] bg-[#181614] p-0.5">
               <button
                 type="button"
                 onClick={goStart}
                 disabled={!canStepBack}
                 title="Start (Home)"
                 aria-label="Go to start"
-                className="rounded-md p-1.5 text-slate-300 hover:bg-white/10 hover:text-white disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                className="rounded-md p-1.5 text-[#c8bfb4] hover:bg-white/10 hover:text-[#f2ece4] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
               >
                 <ChevronsLeft className="h-3.5 w-3.5" />
               </button>
@@ -715,7 +716,7 @@ export function PawnExplorer({
                 disabled={!canStepBack}
                 title="Back (←)"
                 aria-label="Previous move"
-                className="rounded-md p-1.5 text-slate-300 hover:bg-white/10 hover:text-white disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                className="rounded-md p-1.5 text-[#c8bfb4] hover:bg-white/10 hover:text-[#f2ece4] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
               >
                 <ChevronLeft className="h-3.5 w-3.5" />
               </button>
@@ -725,7 +726,7 @@ export function PawnExplorer({
                 disabled={!canStepForward}
                 title="Forward (→)"
                 aria-label="Next move"
-                className="rounded-md p-1.5 text-slate-300 hover:bg-white/10 hover:text-white disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                className="rounded-md p-1.5 text-[#c8bfb4] hover:bg-white/10 hover:text-[#f2ece4] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
               >
                 <ChevronRight className="h-3.5 w-3.5" />
               </button>
@@ -735,7 +736,7 @@ export function PawnExplorer({
                 disabled={!canStepForward}
                 title="Latest (End)"
                 aria-label="Go to latest move"
-                className="rounded-md p-1.5 text-slate-300 hover:bg-white/10 hover:text-white disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                className="rounded-md p-1.5 text-[#c8bfb4] hover:bg-white/10 hover:text-[#f2ece4] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
               >
                 <ChevronsRight className="h-3.5 w-3.5" />
               </button>
@@ -744,7 +745,7 @@ export function PawnExplorer({
             <button
               type="button"
               onClick={() => setOrientation((o) => (o === 'white' ? 'black' : 'white'))}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#151821] px-2.5 py-1.5 text-xs font-medium text-slate-300 hover:border-white/20 hover:text-white transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#2a2622] bg-[#181614] px-2.5 py-1.5 text-xs font-medium text-[#c8bfb4] hover:border-[#3b352f] hover:text-[#f2ece4] transition-colors cursor-pointer"
             >
               <FlipVertical2 className="h-3.5 w-3.5" />
               Flip
@@ -752,7 +753,7 @@ export function PawnExplorer({
             <button
               type="button"
               onClick={handleReset}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#151821] px-2.5 py-1.5 text-xs font-medium text-slate-300 hover:border-white/20 hover:text-white transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#2a2622] bg-[#181614] px-2.5 py-1.5 text-xs font-medium text-[#c8bfb4] hover:border-[#3b352f] hover:text-[#f2ece4] transition-colors cursor-pointer"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               Reset
@@ -763,7 +764,7 @@ export function PawnExplorer({
                 onClick={() =>
                   setCursor(Math.min(modelGame.structurePly, frames.length - 1))
                 }
-                className="inline-flex items-center gap-1.5 rounded-lg border border-violet-400/40 bg-violet-500/15 px-2.5 py-1.5 text-xs font-semibold text-violet-200 hover:bg-violet-500/25 transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#d96b38]/50 bg-[#d96b38]/15 px-2.5 py-1.5 text-xs font-semibold text-[#f2ece4] hover:bg-[#d96b38]/20 transition-colors cursor-pointer"
               >
                 <Target className="h-3.5 w-3.5" />
                 Structure (M{Math.ceil(modelGame.structurePly / 2)})
@@ -772,7 +773,7 @@ export function PawnExplorer({
             <button
               type="button"
               onClick={handleCopyFen}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#151821] px-2.5 py-1.5 text-xs font-medium text-slate-300 hover:border-white/20 hover:text-white transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#2a2622] bg-[#181614] px-2.5 py-1.5 text-xs font-medium text-[#c8bfb4] hover:border-[#3b352f] hover:text-[#f2ece4] transition-colors cursor-pointer"
             >
               {copied ? (
                 <Check className="h-3.5 w-3.5 text-emerald-400" />
@@ -784,7 +785,7 @@ export function PawnExplorer({
             <button
               type="button"
               onClick={handleCopyShareLink}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#151821] px-2.5 py-1.5 text-xs font-medium text-slate-300 hover:border-white/20 hover:text-white transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#2a2622] bg-[#181614] px-2.5 py-1.5 text-xs font-medium text-[#c8bfb4] hover:border-[#3b352f] hover:text-[#f2ece4] transition-colors cursor-pointer"
             >
               {linkCopied ? (
                 <Check className="h-3.5 w-3.5 text-emerald-400" />
@@ -795,7 +796,7 @@ export function PawnExplorer({
             </button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-400">
+          <div className="flex flex-wrap items-center gap-3 text-[11px] text-[#a39a90]">
             <span className="inline-flex items-center gap-1.5">
               <span className="h-2.5 w-2.5 rounded-sm bg-emerald-500" />
               White Break / Outpost
@@ -812,11 +813,41 @@ export function PawnExplorer({
         </div>
       </section>
 
-      {/* RIGHT PANEL: Layers, FEN Detector, Strategic Plans */}
-      <aside className="min-w-0 space-y-4">
+      {/* RIGHT PANEL: Tabbed Studio Inspector */}
+      <aside className="min-w-0 space-y-3">
+        <div
+          role="tablist"
+          aria-label="Inspector panels"
+          className="flex border-b border-[#2a2622]"
+        >
+          {(
+            [
+              { id: 'study', label: 'Study' },
+              { id: 'coach', label: 'AI Coach' },
+              { id: 'detect', label: 'Detect FEN' },
+            ] as const
+          ).map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={rightTab === t.id}
+              onClick={() => setRightTab(t.id)}
+              className={`flex-1 border-b-2 px-2 py-2 text-xs font-medium transition-colors cursor-pointer ${
+                rightTab === t.id
+                  ? 'border-[#d96b38] text-[#f2ece4]'
+                  : 'border-transparent text-[#a39a90] hover:text-[#f2ece4]'
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+
+        <div className={rightTab === 'study' ? 'space-y-3' : 'hidden'}>
         {/* Visual Layers */}
-        <div className="rounded-xl border border-white/10 bg-[#151821] p-4">
-          <div className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
+        <div className="rounded-lg border border-[#2a2622] bg-[#181614] p-4">
+          <div className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#a39a90]">
             <Layers className="h-3.5 w-3.5 text-emerald-400" />
             Visual Layers
           </div>
@@ -826,8 +857,8 @@ export function PawnExplorer({
               onClick={() => setShowBreaks((v) => !v)}
               className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-all cursor-pointer ${
                 showBreaks
-                  ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-200'
-                  : 'border-white/10 bg-white/[0.03] text-slate-400 hover:text-slate-200'
+                  ? 'border-[#d96b38] bg-emerald-500/15 text-emerald-200'
+                  : 'border-[#2a2622] bg-white/[0.03] text-[#a39a90] hover:text-[#e5ddd2]'
               }`}
             >
               <ArrowRight className="h-3 w-3" />
@@ -839,7 +870,7 @@ export function PawnExplorer({
               className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-all cursor-pointer ${
                 showOutposts
                   ? 'border-amber-500/50 bg-amber-500/15 text-amber-200'
-                  : 'border-white/10 bg-white/[0.03] text-slate-400 hover:text-slate-200'
+                  : 'border-[#2a2622] bg-white/[0.03] text-[#a39a90] hover:text-[#e5ddd2]'
               }`}
             >
               <Target className="h-3 w-3" />
@@ -850,15 +881,15 @@ export function PawnExplorer({
               onClick={() => setShowPlans((v) => !v)}
               className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-all cursor-pointer ${
                 showPlans
-                  ? 'border-sky-500/50 bg-sky-500/15 text-sky-200'
-                  : 'border-white/10 bg-white/[0.03] text-slate-400 hover:text-slate-200'
+                  ? 'border-[#d96b38] bg-sky-500/15 text-sky-200'
+                  : 'border-[#2a2622] bg-white/[0.03] text-[#a39a90] hover:text-[#e5ddd2]'
               }`}
             >
               <Sparkles className="h-3 w-3" />
               Key Plans
             </button>
           </div>
-          <div className="mt-3 pt-3 border-t border-white/5 flex flex-wrap gap-2">
+          <div className="mt-3 pt-3 border-t border-[#2a2622] flex flex-wrap gap-2">
             <button
               type="button"
               onClick={() => {
@@ -886,10 +917,10 @@ export function PawnExplorer({
 
         {/* MCP-Curated Grandmaster Model Game */}
         {modelGame && (
-          <div className="rounded-xl border border-violet-500/30 bg-[#151821] p-4 space-y-2.5">
+          <div className="rounded-xl border border-[#3b352f] bg-[#181614] p-4 space-y-2.5">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-violet-300">
-                <Trophy className="h-3.5 w-3.5 text-violet-400" />
+              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#e59268]">
+                <Trophy className="h-3.5 w-3.5 text-[#d96b38]" />
                 Grandmaster Model Game
               </div>
               <span className="rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-300">
@@ -897,34 +928,34 @@ export function PawnExplorer({
               </span>
             </div>
 
-            <div className="rounded-lg border border-white/5 bg-[#0f1115] p-3 space-y-1.5">
+            <div className="rounded-lg border border-[#2a2622] bg-[#11100f] p-3 space-y-1.5">
               <div className="flex items-center justify-between gap-2">
-                <div className="text-xs font-semibold text-white truncate">
+                <div className="text-xs font-semibold text-[#f2ece4] truncate">
                   {modelGame.white}{' '}
-                  <span className="font-mono font-normal text-slate-400">
+                  <span className="font-mono font-normal text-[#a39a90]">
                     ({modelGame.whiteRating})
                   </span>
-                  <span className="text-slate-500 mx-1">vs</span>
+                  <span className="text-[#766d64] mx-1">vs</span>
                   {modelGame.black}{' '}
-                  <span className="font-mono font-normal text-slate-400">
+                  <span className="font-mono font-normal text-[#a39a90]">
                     ({modelGame.blackRating})
                   </span>
                 </div>
-                <span className="shrink-0 rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-200">
+                <span className="shrink-0 rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#e5ddd2]">
                   {modelGame.result}
                 </span>
               </div>
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-400">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-[#a39a90]">
                 <span>{modelGame.date}</span>
                 <span>·</span>
-                <span className="font-mono text-slate-300">{modelGame.eco}</span>
+                <span className="font-mono text-[#c8bfb4]">{modelGame.eco}</span>
                 <span className="capitalize">{modelGame.timeClass}</span>
                 <span>·</span>
-                <span className="text-violet-300">
+                <span className="text-[#e59268]">
                   Move {Math.ceil(modelGame.structurePly / 2)}
                 </span>
               </div>
-              <div className="text-[11px] text-slate-300 truncate">{modelGame.openingName}</div>
+              <div className="text-[11px] text-[#c8bfb4] truncate">{modelGame.openingName}</div>
             </div>
 
             <div className="flex items-center gap-2">
@@ -933,8 +964,8 @@ export function PawnExplorer({
                 onClick={handleToggleGmReplay}
                 className={`flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
                   gmReplayActive
-                    ? 'border-white/15 bg-white/10 text-white hover:bg-white/15'
-                    : 'border-violet-400/50 bg-violet-500/20 text-violet-200 hover:bg-violet-500/30'
+                    ? 'border-[#3b352f] bg-white/10 text-[#f2ece4] hover:bg-white/15'
+                    : 'border-[#d96b38]/70 bg-[#d96b38]/15 text-[#f2ece4] hover:bg-[#d96b38]/25'
                 }`}
               >
                 {gmReplayActive ? (
@@ -954,7 +985,7 @@ export function PawnExplorer({
                 target="_blank"
                 rel="noopener noreferrer"
                 title="View on Chess.com"
-                className="inline-flex items-center justify-center rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-xs text-slate-300 hover:text-white hover:border-white/25 transition-colors"
+                className="inline-flex items-center justify-center rounded-lg border border-[#2a2622] bg-white/5 px-2.5 py-1.5 text-xs text-[#c8bfb4] hover:text-[#f2ece4] hover:border-[#4b433b] transition-colors"
               >
                 <ExternalLink className="h-3.5 w-3.5" />
               </a>
@@ -962,7 +993,9 @@ export function PawnExplorer({
           </div>
         )}
 
-        {/* FEN Structure Detector */}
+        </div>
+
+        <div className={rightTab === 'coach' ? 'space-y-3' : 'hidden'}>
         <ChessAiCoachPanel
           fen={currentFen}
           moduleLabel="Pawn Skeleton Explorer"
@@ -979,13 +1012,15 @@ export function PawnExplorer({
           }}
           onPreviewMoveArrow={setCoachPreviewArrow}
         />
+        </div>
 
-        <div className="rounded-xl border border-white/10 bg-[#151821] p-4">
-          <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
+        <div className={rightTab === 'detect' ? 'space-y-3' : 'hidden'}>
+        <div className="rounded-lg border border-[#2a2622] bg-[#181614] p-4">
+          <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#a39a90]">
             <ScanSearch className="h-3.5 w-3.5 text-sky-400" />
             FEN Structure Detector
           </div>
-          <p className="mb-2.5 text-xs text-slate-400">
+          <p className="mb-2.5 text-xs text-[#a39a90]">
             Paste any FEN (or pawn-only skeleton) to compare center files (c–f) against the library.
           </p>
 
@@ -998,7 +1033,7 @@ export function PawnExplorer({
                 if (e.key === 'Enter') runDetection(fenInput);
               }}
               placeholder="Paste FEN here..."
-              className="flex-1 min-w-0 rounded-lg border border-white/10 bg-[#0f1115] px-2.5 py-2 font-mono text-xs text-slate-200 placeholder:text-slate-600 focus:border-sky-500/50 focus:outline-none"
+              className="flex-1 min-w-0 rounded-lg border border-[#2a2622] bg-[#11100f] px-2.5 py-2 font-mono text-xs text-[#e5ddd2] placeholder:text-[#5c544d] focus:border-[#d96b38] focus:outline-none"
             />
             {fenInput && (
               <button
@@ -1008,7 +1043,7 @@ export function PawnExplorer({
                   setDetection(null);
                 }}
                 aria-label="Clear FEN input"
-                className="rounded-lg border border-white/10 bg-white/5 px-2 text-slate-400 hover:text-white cursor-pointer"
+                className="rounded-lg border border-[#2a2622] bg-white/5 px-2 text-[#a39a90] hover:text-[#f2ece4] cursor-pointer"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -1023,13 +1058,13 @@ export function PawnExplorer({
           </div>
 
           <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-            <span className="text-[11px] text-slate-500">Examples:</span>
+            <span className="text-[11px] text-[#766d64]">Examples:</span>
             {EXAMPLE_DETECTOR_FENS.map((ex) => (
               <button
                 key={ex.label}
                 type="button"
                 onClick={() => runDetection(ex.fen)}
-                className="rounded-md border border-white/10 bg-white/[0.03] px-2 py-0.5 text-[11px] text-slate-300 hover:border-sky-400/40 hover:text-sky-200 transition-colors cursor-pointer"
+                className="rounded-md border border-[#2a2622] bg-white/[0.03] px-2 py-0.5 text-[11px] text-[#c8bfb4] hover:border-sky-400/40 hover:text-sky-200 transition-colors cursor-pointer"
               >
                 {ex.label}
               </button>
@@ -1043,18 +1078,18 @@ export function PawnExplorer({
           )}
 
           {detection?.valid && detection.bestMatch && (
-            <div className="mt-3 rounded-lg border border-emerald-500/30 bg-[#0f1115] p-3 space-y-2.5">
+            <div className="mt-3 rounded-lg border border-emerald-500/30 bg-[#11100f] p-3 space-y-2.5">
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <div className="text-[11px] uppercase tracking-wider text-emerald-400 font-semibold">
                     Closest Match
                   </div>
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-sm font-semibold text-white">
+                    <span className="text-sm font-semibold text-[#f2ece4]">
                       {detection.bestMatch.displayName}
                     </span>
                     {detection.bestMatch.reversed && (
-                      <span className="rounded-full border border-violet-400/40 bg-violet-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-violet-200">
+                      <span className="rounded-full border border-[#d96b38]/50 bg-[#d96b38]/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#f2ece4]">
                         Reversed
                       </span>
                     )}
@@ -1067,7 +1102,7 @@ export function PawnExplorer({
 
               <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-sky-400 to-emerald-400 transition-all duration-300"
+                  className="h-full rounded-full bg-gradient-to-r from-[#d96b38] to-[#68a87c] transition-all duration-300"
                   style={{ width: `${detection.bestMatch.confidence}%` }}
                 />
               </div>
@@ -1075,11 +1110,11 @@ export function PawnExplorer({
               {(detection.bestMatch.centerMatches.white.length > 0 ||
                 detection.bestMatch.centerMatches.black.length > 0) && (
                 <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                  <span className="text-slate-500">Center (c–f) matches:</span>
+                  <span className="text-[#766d64]">Center (c–f) matches:</span>
                   {detection.bestMatch.centerMatches.white.map((sq) => (
                     <span
                       key={`w-${sq}`}
-                      className="rounded bg-slate-200/15 px-1.5 py-0.5 font-mono text-slate-200"
+                      className="rounded bg-slate-200/15 px-1.5 py-0.5 font-mono text-[#e5ddd2]"
                     >
                       W:{sq}
                     </span>
@@ -1106,43 +1141,45 @@ export function PawnExplorer({
                 <button
                   type="button"
                   onClick={handleOpenCanonical}
-                  className="rounded-md border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] font-medium text-slate-300 hover:bg-white/10 transition-colors cursor-pointer"
+                  className="rounded-md border border-[#2a2622] bg-white/5 px-2.5 py-1 text-[11px] font-medium text-[#c8bfb4] hover:bg-white/10 transition-colors cursor-pointer"
                 >
                   Open Canonical Structure
                 </button>
               </div>
 
-              <div className="border-t border-white/5 pt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-slate-500">
+              <div className="border-t border-[#2a2622] pt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-[#766d64]">
                 {detection.allMatches.slice(1, 4).map((m) => (
                   <span key={`${m.structure.id}-${m.reversed ? 'rev' : 'norm'}`}>
                     {m.reversed ? `Rev. ${m.structure.shortName}` : m.structure.shortName}:{' '}
-                    <span className="font-mono text-slate-400">{m.confidence}%</span>
+                    <span className="font-mono text-[#a39a90]">{m.confidence}%</span>
                   </span>
                 ))}
               </div>
             </div>
           )}
         </div>
+        </div>
 
+        <div className={rightTab === 'study' ? 'space-y-3' : 'hidden'}>
         {/* Strategic Breakdown */}
         {showPlans && (
-          <div className="rounded-xl border border-white/10 bg-[#151821] p-4 space-y-3.5">
+          <div className="rounded-lg border border-[#2a2622] bg-[#181614] p-4 space-y-3.5">
             <div>
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-[#a39a90] mb-1.5">
                 Strategic Breakdown
               </h3>
-              <p className="text-xs leading-relaxed text-slate-300">
+              <p className="text-xs leading-relaxed text-[#c8bfb4]">
                 {activeStructure.summary}
               </p>
               {activeStructure.keyOpenings && activeStructure.keyOpenings.length > 0 && (
                 <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                  <span className="text-[10px] font-medium uppercase tracking-wider text-slate-500">
+                  <span className="text-[10px] font-medium uppercase tracking-wider text-[#766d64]">
                     Openings:
                   </span>
                   {activeStructure.keyOpenings.map((opening) => (
                     <span
                       key={opening}
-                      className="rounded-md border border-white/10 bg-white/[0.03] px-2 py-0.5 text-[10px] text-slate-300"
+                      className="rounded-md border border-[#2a2622] bg-white/[0.03] px-2 py-0.5 text-[10px] text-[#c8bfb4]"
                     >
                       {opening}
                     </span>
@@ -1155,7 +1192,7 @@ export function PawnExplorer({
               <div className="mb-1.5 text-xs font-semibold text-emerald-300">
                 White&apos;s Key Plans
               </div>
-              <ul className="space-y-1.5 text-xs text-slate-300 list-disc pl-4">
+              <ul className="space-y-1.5 text-xs text-[#c8bfb4] list-disc pl-4">
                 {activeStructure.keyPlans.white.map((plan, idx) => (
                   <li key={idx} className="leading-relaxed">
                     {plan}
@@ -1168,7 +1205,7 @@ export function PawnExplorer({
               <div className="mb-1.5 text-xs font-semibold text-amber-300">
                 Black&apos;s Key Plans
               </div>
-              <ul className="space-y-1.5 text-xs text-slate-300 list-disc pl-4">
+              <ul className="space-y-1.5 text-xs text-[#c8bfb4] list-disc pl-4">
                 {activeStructure.keyPlans.black.map((plan, idx) => (
                   <li key={idx} className="leading-relaxed">
                     {plan}
@@ -1178,7 +1215,7 @@ export function PawnExplorer({
             </div>
 
             {(showBreaks || showOutposts) && (
-              <div className="border-t border-white/5 pt-2.5 space-y-1.5 text-[11px] text-slate-400">
+              <div className="border-t border-[#2a2622] pt-2.5 space-y-1.5 text-[11px] text-[#a39a90]">
                 {showBreaks &&
                   activeStructure.pawnBreaks.notes.map((n, i) => (
                     <p key={`bn-${i}`} className="leading-relaxed">
@@ -1195,6 +1232,7 @@ export function PawnExplorer({
             )}
           </div>
         )}
+        </div>
       </aside>
     </div>
   );

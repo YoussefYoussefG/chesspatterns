@@ -62,18 +62,18 @@ export function EvalBar({
     <div
       title={tooltip}
       aria-label={tooltip}
-      className="relative w-6 sm:w-7 min-w-6 sm:min-w-7 max-w-6 sm:max-w-7 shrink-0 self-stretch overflow-hidden rounded-lg border border-white/15 bg-[#1b202c] shadow-lg shadow-black/40 opacity-100 select-none transition-opacity duration-200"
+      className="relative w-6 sm:w-7 min-w-6 sm:min-w-7 max-w-6 sm:max-w-7 shrink-0 self-stretch overflow-hidden rounded-md border border-[#2a2622] bg-[#1d1a17] shadow-lg shadow-black/40 opacity-100 select-none transition-opacity duration-200"
     >
-      {/* White advantage fill */}
+      {/* Warm bone advantage fill */}
       <div
-        className={`absolute inset-x-0 bg-[#e6ecf2] transition-[height] duration-300 ease-out ${
+        className={`absolute inset-x-0 bg-[#ebe4da] transition-[height] duration-300 ease-out ${
           orientation === 'white' ? 'bottom-0' : 'top-0'
         }`}
         style={{ height: `${whitePct}%` }}
       />
 
       {/* Midline tick */}
-      <div className="pointer-events-none absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-slate-500/40" />
+      <div className="pointer-events-none absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-[#766d64]/50" />
 
       {/* Score readout */}
       <div
@@ -81,19 +81,19 @@ export function EvalBar({
           labelAtTop ? 'top-1.5' : 'bottom-1.5'
         } ${
           isDisabled
-            ? 'text-slate-400'
+            ? 'text-[#a39a90]'
             : labelOnLightBg
-              ? 'text-[#0f1115]'
-              : 'text-[#e6ecf2]'
+              ? 'text-[#181614]'
+              : 'text-[#f2ece4]'
         }`}
       >
         {scoreLabel}
       </div>
 
-      {/* Subtle pulse while deepening */}
+      {/* Subtle terracotta pulse while deepening */}
       {!isDisabled && evaluation?.loading && (
         <span
-          className={`pointer-events-none absolute left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full bg-emerald-400 animate-pulse ${
+          className={`pointer-events-none absolute left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full bg-[#d96b38] animate-pulse ${
             labelAtTop ? 'top-5' : 'bottom-5'
           }`}
         />

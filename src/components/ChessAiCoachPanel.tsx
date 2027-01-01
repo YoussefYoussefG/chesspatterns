@@ -9,7 +9,6 @@ import {
   MicOff,
   Send,
   Settings,
-  Sparkles,
   Square,
   Trash2,
   Volume2,
@@ -471,59 +470,58 @@ export function ChessAiCoachPanel({
 
   return (
     <div className="space-y-3">
-      {/* 1. Stockfish Top 3 Lines Card */}
-      <div className="rounded-xl border border-white/10 bg-[#151821] p-3.5 space-y-2.5">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-xs font-semibold text-white">
+      {/* 1. Stockfish Top 3 Lines */}
+      <div className="rounded-lg border border-[#2a2622] bg-[#181614] p-3.5 space-y-2.5">
+        <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#2a2622]">
+          <div className="flex items-center gap-2 text-xs font-medium text-[#f2ece4]">
             <span
-              className={`h-2 w-2 rounded-full ${
+              className={`h-1.5 w-1.5 rounded-full ${
                 isDisabled
-                  ? 'bg-slate-600'
+                  ? 'bg-[#766d64]'
                   : evaluation?.loading
-                    ? 'bg-amber-400 animate-pulse'
-                    : 'bg-emerald-400'
+                    ? 'bg-[#d96b38] animate-pulse'
+                    : 'bg-[#68a87c]'
               }`}
             />
-            <span>Stockfish MultiPV</span>
+            <span className="tracking-tight">Stockfish Engine</span>
             {!isDisabled && evaluation && evaluation.depth > 0 && (
-              <span className="font-mono text-[10px] font-medium text-slate-400">
-                D:{evaluation.depth}
+              <span className="font-mono text-[10px] text-[#766d64]">
+                d{evaluation.depth}
               </span>
             )}
           </div>
-          <span className="text-[10px] font-medium uppercase tracking-wider text-slate-500">
-            Top 3 Lines
+          <span className="font-mono text-[10px] uppercase tracking-wider text-[#766d64]">
+            Top 3
           </span>
         </div>
 
         {isDisabled ? (
-          <div className="rounded-lg border border-white/5 bg-[#0f1115] px-3 py-2 text-[11px] text-slate-400">
-            {disabledReason} — switch off Skeleton Mode to inspect top engine lines and ask the AI
-            coach.
+          <div className="rounded-md border border-[#2a2622] bg-[#11100f] px-3 py-2 text-[11px] text-[#a39a90]">
+            {disabledReason} — exit Skeleton Mode to calculate candidate lines.
           </div>
         ) : engineLines.length === 0 ? (
-          <div className="flex items-center gap-2 rounded-lg border border-white/5 bg-[#0f1115] px-3 py-2.5 text-[11px] text-slate-400">
-            <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-400" />
+          <div className="flex items-center gap-2 rounded-md border border-[#2a2622] bg-[#11100f] px-3 py-2.5 text-[11px] text-[#a39a90]">
+            <Loader2 className="h-3.5 w-3.5 animate-spin text-[#d96b38]" />
             Calculating top 3 candidate moves...
           </div>
         ) : (
-          <div className="space-y-1.5">
+          <div className="divide-y divide-[#2a2622] rounded-md border border-[#2a2622] bg-[#11100f] overflow-hidden">
             {engineLines.slice(0, 3).map((ln) => {
-              const badge = ln.multipv === 1 ? '★ BEST' : ln.multipv === 2 ? '2nd' : '3rd';
+              const badge = ln.multipv === 1 ? 'BEST' : ln.multipv === 2 ? '02' : '03';
               const badgeColor =
                 ln.multipv === 1
-                  ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
-                  : 'bg-white/5 text-slate-400 border-white/10';
+                  ? 'text-[#f2ece4] bg-[#211e1b] border-[#3b352f]'
+                  : 'text-[#766d64] bg-transparent border-[#2a2622]';
               const scoreColor =
                 ln.mate !== null
                   ? ln.mate > 0
-                    ? 'text-emerald-300'
-                    : 'text-rose-300'
+                    ? 'text-[#68a87c]'
+                    : 'text-[#c95a5a]'
                   : (ln.cp ?? 0) >= 50
-                    ? 'text-emerald-300'
+                    ? 'text-[#68a87c]'
                     : (ln.cp ?? 0) <= -50
-                      ? 'text-rose-300'
-                      : 'text-slate-200';
+                      ? 'text-[#c95a5a]'
+                      : 'text-[#f2ece4]';
 
               return (
                 <div
@@ -537,17 +535,20 @@ export function ChessAiCoachPanel({
                     }
                   }}
                   onMouseLeave={() => onPreviewMoveArrow?.(null)}
-                  className="rounded-lg border border-white/8 bg-[#0f1115] px-2.5 py-2 hover:border-violet-400/40 transition-colors"
+                  className="px-2.5 py-2 hover:bg-[#181614] transition-colors"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5 min-w-0">
+                    <div className="flex items-center gap-2 min-w-0">
                       <span
-                        className={`shrink-0 rounded border px-1.5 py-0.5 text-[9px] font-bold tracking-wide ${badgeColor}`}
+                        className={`shrink-0 rounded border px-1.5 py-0.5 font-mono text-[9px] font-semibold tracking-wider ${badgeColor}`}
                       >
                         {badge}
                       </span>
-                      <span className={`shrink-0 font-mono text-xs font-bold ${scoreColor}`}>
+                      <span className={`shrink-0 font-mono text-xs font-semibold ${scoreColor}`}>
                         {ln.scoreLabel}
+                      </span>
+                      <span className="font-mono text-xs font-semibold text-[#f2ece4]">
+                        {ln.firstMoveSan}
                       </span>
                     </div>
                     <button
@@ -558,15 +559,13 @@ export function ChessAiCoachPanel({
                           ln
                         )
                       }
-                      className="shrink-0 inline-flex items-center gap-1 rounded-md border border-violet-400/40 bg-violet-500/20 px-2 py-0.5 text-[10px] font-semibold text-violet-200 hover:bg-violet-500/35 transition-colors cursor-pointer"
+                      className="shrink-0 rounded border border-[#3b352f] bg-[#181614] px-2 py-0.5 text-[10px] font-medium text-[#d5baa3] hover:border-[#d96b38] hover:text-[#f2ece4] transition-colors cursor-pointer"
                     >
-                      <Sparkles className="h-2.5 w-2.5" />
                       Explain
                     </button>
                   </div>
-                  <div className="mt-1 truncate text-[11px] font-mono text-slate-300">
-                    <span className="font-bold text-white mr-1.5">{ln.firstMoveSan}</span>
-                    <span className="text-slate-400">{ln.formattedPv}</span>
+                  <div className="mt-1 truncate text-[11px] font-mono text-[#766d64]">
+                    {ln.formattedPv}
                   </div>
                 </div>
               );
@@ -575,16 +574,15 @@ export function ChessAiCoachPanel({
         )}
       </div>
 
-      {/* 2. Ask Chess AI Chat + Voice Coach Switch */}
-      <div className="rounded-xl border border-white/10 bg-[#151821] p-3.5 space-y-2.5">
+      {/* 2. Ask Chess Coach Chat + Voice Switch */}
+      <div className="rounded-lg border border-[#2a2622] bg-[#181614] p-3.5 space-y-2.5">
         {/* Header */}
-        <div className="flex items-center justify-between gap-2 flex-wrap">
-          <div className="flex items-center gap-1.5 min-w-0">
-            <Sparkles className="h-3.5 w-3.5 text-violet-400 shrink-0" />
-            <span className="text-xs font-semibold text-white">Ask Chess AI</span>
-            <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 text-[9px] font-medium text-emerald-300">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-              Position attached
+        <div className="flex items-center justify-between gap-2 flex-wrap pb-2 border-b border-[#2a2622]">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="font-serif text-sm font-medium text-[#f2ece4]">Ask Coach</span>
+            <span className="inline-flex items-center gap-1 font-mono text-[9px] uppercase tracking-wider text-[#68a87c]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#68a87c]" />
+              Live FEN
             </span>
           </div>
 
@@ -596,14 +594,14 @@ export function ChessAiCoachPanel({
                 aria-checked={voiceEnabled}
                 onClick={handleToggleVoice}
                 title={voiceEnabled ? 'Voice Coach ON — replies will be spoken aloud' : 'Voice Coach OFF — click to speak replies aloud'}
-                className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold transition-colors cursor-pointer ${
+                className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-medium transition-colors cursor-pointer ${
                   voiceEnabled
-                    ? 'border-emerald-400/60 bg-emerald-500/20 text-emerald-200'
-                    : 'border-white/15 bg-white/5 text-slate-400 hover:text-slate-200'
+                    ? 'border-[#d96b38] bg-[#d96b38]/15 text-[#f2ece4]'
+                    : 'border-[#2a2622] bg-[#11100f] text-[#a39a90] hover:border-[#3b352f] hover:text-[#f2ece4]'
                 }`}
               >
                 {voiceEnabled ? (
-                  <Volume2 className={`h-3 w-3 ${isSpeaking ? 'animate-pulse text-emerald-300' : ''}`} />
+                  <Volume2 className={`h-3 w-3 text-[#d96b38] ${isSpeaking ? 'animate-pulse' : ''}`} />
                 ) : (
                   <VolumeX className="h-3 w-3" />
                 )}
@@ -621,7 +619,7 @@ export function ChessAiCoachPanel({
               type="button"
               onClick={() => setShowSettings((s) => !s)}
               aria-label="AI Coach settings"
-              className="rounded-md border border-white/10 bg-white/5 p-1 text-slate-400 hover:text-white cursor-pointer"
+              className="rounded-md border border-[#2a2622] bg-[#11100f] p-1 text-[#a39a90] hover:border-[#3b352f] hover:text-[#f2ece4] cursor-pointer"
             >
               <Settings className="h-3 w-3" />
             </button>
@@ -634,7 +632,7 @@ export function ChessAiCoachPanel({
                   setMessages([]);
                 }}
                 aria-label="Clear chat"
-                className="rounded-md border border-white/10 bg-white/5 p-1 text-slate-400 hover:text-rose-300 cursor-pointer"
+                className="rounded-md border border-[#2a2622] bg-[#11100f] p-1 text-[#a39a90] hover:border-[#c95a5a]/60 hover:text-[#c95a5a] cursor-pointer"
               >
                 <Trash2 className="h-3 w-3" />
               </button>
@@ -642,13 +640,13 @@ export function ChessAiCoachPanel({
           </div>
         </div>
 
-        {/* Settings Popover (Optional BYOK Gemini key + Voice speed) */}
+        {/* Settings Popover */}
         {showSettings && (
-          <div className="rounded-lg border border-white/10 bg-[#0f1115] p-2.5 space-y-2.5 text-[11px]">
+          <div className="rounded-md border border-[#2a2622] bg-[#11100f] p-2.5 space-y-2.5 text-[11px]">
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <span className="text-slate-400 font-medium">Coach Voice</span>
-                <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[9px] font-semibold text-emerald-300">
+                <span className="text-[#a39a90] font-medium">Coach Voice</span>
+                <span className="font-mono text-[9px] uppercase tracking-wider text-[#68a87c]">
                   Studio / Natural
                 </span>
               </div>
@@ -660,14 +658,14 @@ export function ChessAiCoachPanel({
                       key={preset.id}
                       type="button"
                       onClick={() => handleVoicePresetChange(preset.id)}
-                      className={`rounded-md border px-2 py-1 text-left transition-colors cursor-pointer ${
+                      className={`rounded border px-2 py-1 text-left transition-colors cursor-pointer ${
                         active
-                          ? 'border-violet-400/60 bg-violet-500/20 text-white'
-                          : 'border-white/10 bg-[#151821] text-slate-300 hover:border-white/25'
+                          ? 'border-[#d96b38] bg-[#211e1b] text-[#f2ece4]'
+                          : 'border-[#2a2622] bg-[#181614] text-[#a39a90] hover:border-[#3b352f]'
                       }`}
                     >
-                      <div className="text-[10px] font-semibold leading-tight">{preset.label}</div>
-                      <div className="text-[9px] text-slate-400 leading-tight truncate">
+                      <div className="text-[10px] font-medium leading-tight">{preset.label}</div>
+                      <div className="text-[9px] text-[#766d64] leading-tight truncate">
                         {preset.tag}
                       </div>
                     </button>
@@ -677,8 +675,8 @@ export function ChessAiCoachPanel({
             </div>
 
             <div className="flex items-center justify-between gap-2">
-              <span className="text-slate-400 font-medium">Voice Speed</span>
-              <div className="inline-flex rounded border border-white/10 bg-[#151821] p-0.5">
+              <span className="text-[#a39a90] font-medium">Speed</span>
+              <div className="inline-flex rounded border border-[#2a2622] bg-[#181614] p-0.5">
                 {[0.95, 1.0, 1.15].map((r) => (
                   <button
                     key={r}
@@ -686,8 +684,8 @@ export function ChessAiCoachPanel({
                     onClick={() => handleRateChange(r)}
                     className={`rounded px-1.5 py-0.5 font-mono text-[10px] cursor-pointer ${
                       Math.abs(voiceRate - r) < 0.01
-                        ? 'bg-violet-500/25 text-violet-200'
-                        : 'text-slate-400 hover:text-white'
+                        ? 'bg-[#d96b38] text-[#11100f] font-semibold'
+                        : 'text-[#a39a90] hover:text-[#f2ece4]'
                     }`}
                   >
                     {r.toFixed(r === 1 ? 1 : 2).replace(/0$/, '')}x
@@ -696,9 +694,9 @@ export function ChessAiCoachPanel({
               </div>
             </div>
             <div className="space-y-1">
-              <label className="flex items-center gap-1 text-slate-400 font-medium">
-                <KeyRound className="h-3 w-3 text-amber-400" />
-                Optional Gemini API Key (local only)
+              <label className="flex items-center gap-1 text-[#a39a90] font-medium">
+                <KeyRound className="h-3 w-3 text-[#d96b38]" />
+                Optional Gemini Key (local only)
               </label>
               <div className="flex gap-1.5">
                 <input
@@ -706,12 +704,12 @@ export function ChessAiCoachPanel({
                   value={userKeyDraft}
                   onChange={(e) => setUserKeyDraft(e.target.value)}
                   placeholder="AIza... (optional)"
-                  className="flex-1 min-w-0 rounded border border-white/10 bg-[#151821] px-2 py-1 font-mono text-[10px] text-slate-200 placeholder:text-slate-600 focus:border-violet-400/50 focus:outline-none"
+                  className="flex-1 min-w-0 rounded border border-[#2a2622] bg-[#181614] px-2 py-1 font-mono text-[10px] text-[#f2ece4] placeholder:text-[#766d64] focus:border-[#d96b38] focus:outline-none"
                 />
                 <button
                   type="button"
                   onClick={handleSaveKey}
-                  className="rounded bg-violet-500/80 px-2 py-1 text-[10px] font-semibold text-white hover:bg-violet-400 cursor-pointer"
+                  className="rounded bg-[#d96b38] px-2.5 py-1 text-[10px] font-semibold text-[#11100f] hover:bg-[#e07949] cursor-pointer"
                 >
                   {keySavedFlash ? 'Saved' : 'Save'}
                 </button>
@@ -728,7 +726,7 @@ export function ChessAiCoachPanel({
               type="button"
               disabled={isDisabled || isGenerating}
               onClick={() => void sendQuestion(q.prompt, engineLines[0])}
-              className="rounded-md border border-white/10 bg-white/[0.03] px-2 py-1 text-[10px] font-medium text-slate-300 hover:border-violet-400/40 hover:text-violet-200 disabled:opacity-40 transition-colors cursor-pointer"
+              className="rounded border border-[#2a2622] bg-[#11100f] px-2 py-1 text-[10px] font-medium text-[#a39a90] hover:border-[#3b352f] hover:text-[#f2ece4] disabled:opacity-40 transition-colors cursor-pointer"
             >
               {q.label}
             </button>
@@ -738,22 +736,22 @@ export function ChessAiCoachPanel({
         {/* Chat Feed */}
         <div
           ref={scrollRef}
-          className="max-h-[300px] overflow-y-auto space-y-2 pr-0.5"
+          className="max-h-[360px] overflow-y-auto space-y-2 pr-0.5"
         >
           {messages.length === 0 ? (
-            <div className="rounded-lg border border-white/5 bg-[#0f1115] p-3 text-[11px] leading-relaxed text-slate-400">
-              Ask why any move is played, what the opponent threatens, or the target of this
-              opening. Turn on <strong className="text-emerald-300">Speak</strong> to hear the
-              coach talk aloud while writing!
+            <div className="rounded-md border border-[#2a2622] bg-[#11100f] p-3 text-[11px] leading-relaxed text-[#a39a90]">
+              Ask why a move works, what your opponent threatens, or the winning idea. Toggle{' '}
+              <strong className="text-[#f2ece4]">Speak</strong> to hear the coach talk aloud while
+              writing.
             </div>
           ) : (
             messages.map((msg) => (
               <div
                 key={msg.id}
-                className={`rounded-lg border p-2.5 text-[11px] space-y-1.5 ${
+                className={`rounded-md border p-2.5 text-[11px] space-y-1.5 ${
                   msg.role === 'user'
-                    ? 'border-violet-500/30 bg-violet-500/10 text-violet-100 ml-4'
-                    : 'border-white/8 bg-[#0f1115] text-slate-200 mr-1'
+                    ? 'border-[#3b352f] bg-[#211e1b] text-[#f2ece4] ml-5'
+                    : 'border-[#2a2622] bg-[#11100f] text-[#d8d0c5] mr-1'
                 }`}
               >
                 {msg.role === 'assistant' ? (
@@ -762,20 +760,20 @@ export function ChessAiCoachPanel({
                       {msg.text ? (
                         renderFormattedText(msg.text)
                       ) : (
-                        <span className="inline-flex items-center gap-1.5 text-slate-400">
-                          <Loader2 className="h-3 w-3 animate-spin text-violet-400" />
+                        <span className="inline-flex items-center gap-1.5 text-[#a39a90]">
+                          <Loader2 className="h-3 w-3 animate-spin text-[#d96b38]" />
                           Analyzing position...
                         </span>
                       )}
                     </div>
                     {!msg.streaming && msg.text && (
-                      <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-white/5 text-[10px] text-slate-500">
+                      <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-[#2a2622] font-mono text-[10px] text-[#766d64]">
                         <span>{msg.mode ? getProviderDisplayLabel(msg.mode) : getProviderDisplayLabel(activeMode)}</span>
                         {speechSupported && (
                           <button
                             type="button"
                             onClick={() => handleReplayMessage(msg)}
-                            className="inline-flex items-center gap-1 text-slate-400 hover:text-emerald-300 cursor-pointer"
+                            className="inline-flex items-center gap-1 text-[#a39a90] hover:text-[#d96b38] cursor-pointer"
                           >
                             {speakingMessageId === msg.id ? (
                               <>
@@ -793,7 +791,7 @@ export function ChessAiCoachPanel({
                       </div>
                     )}
                     {msg.fallbackNote && !msg.streaming && (
-                      <div className="text-[10px] text-amber-300/80 leading-snug">
+                      <div className="text-[10px] text-[#a39a90] leading-snug">
                         {msg.fallbackNote}
                       </div>
                     )}
@@ -821,10 +819,10 @@ export function ChessAiCoachPanel({
             disabled={isDisabled}
             placeholder={
               isDisabled
-                ? 'Exit Skeleton Mode to ask AI...'
+                ? 'Exit Skeleton Mode to ask Coach...'
                 : 'Ask why a move works, threats, or plans...'
             }
-            className="flex-1 min-w-0 rounded-lg border border-white/10 bg-[#0f1115] px-2.5 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:border-violet-400/60 focus:outline-none disabled:opacity-50"
+            className="flex-1 min-w-0 rounded-md border border-[#2a2622] bg-[#11100f] px-2.5 py-2 text-xs text-[#f2ece4] placeholder:text-[#766d64] focus:border-[#d96b38] focus:outline-none disabled:opacity-50"
           />
 
           {micSupported && !isDisabled && (
@@ -832,10 +830,10 @@ export function ChessAiCoachPanel({
               type="button"
               onClick={handleToggleMic}
               aria-label={isListening ? 'Stop voice input' : 'Ask by voice'}
-              className={`rounded-lg border p-2 transition-colors cursor-pointer ${
+              className={`rounded-md border p-2 transition-colors cursor-pointer ${
                 isListening
-                  ? 'border-rose-400/60 bg-rose-500/20 text-rose-300 animate-pulse'
-                  : 'border-white/10 bg-white/5 text-slate-400 hover:text-white'
+                  ? 'border-[#c95a5a] bg-[#c95a5a]/20 text-[#c95a5a] animate-pulse'
+                  : 'border-[#2a2622] bg-[#11100f] text-[#a39a90] hover:text-[#f2ece4]'
               }`}
             >
               {isListening ? <MicOff className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
@@ -847,7 +845,7 @@ export function ChessAiCoachPanel({
               type="button"
               onClick={handleStopAll}
               aria-label="Stop response"
-              className="rounded-lg border border-rose-400/50 bg-rose-500/20 p-2 text-rose-200 hover:bg-rose-500/30 cursor-pointer"
+              className="rounded-md border border-[#c95a5a]/60 bg-[#c95a5a]/15 p-2 text-[#c95a5a] hover:bg-[#c95a5a]/25 cursor-pointer"
             >
               <Square className="h-3.5 w-3.5 fill-current" />
             </button>
@@ -856,7 +854,7 @@ export function ChessAiCoachPanel({
               type="submit"
               disabled={isDisabled || !input.trim()}
               aria-label="Send question"
-              className="rounded-lg bg-violet-500 p-2 text-white hover:bg-violet-400 disabled:opacity-40 cursor-pointer"
+              className="rounded-md bg-[#d96b38] p-2 text-[#11100f] hover:bg-[#e07949] disabled:opacity-40 cursor-pointer"
             >
               <Send className="h-3.5 w-3.5" />
             </button>

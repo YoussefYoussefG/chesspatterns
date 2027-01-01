@@ -126,6 +126,7 @@ export function GameScanner({
   const [skeletonMode, setSkeletonMode] = useState(false);
   const [showBreaksOverlay, setShowBreaksOverlay] = useState(true);
   const [coachPreviewArrow, setCoachPreviewArrow] = useState<[Key, Key] | null>(null);
+  const [rightTab, setRightTab] = useState<'dna' | 'coach'>('dna');
 
   // Stockfish Evaluation Bar toggle (persisted)
   const [showEvalBar, setShowEvalBar] = useState(true);
@@ -600,15 +601,15 @@ export function GameScanner({
   return (
     <div className="space-y-4">
       {/* Top Scanner Search Bar */}
-      <section className="rounded-xl border border-white/10 bg-[#151821] p-4 space-y-3">
+      <section className="rounded-lg border border-[#2a2622] bg-[#181614] p-4 space-y-3">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-violet-500/40 bg-violet-500/15 text-violet-300">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#d96b38]/50 bg-[#d96b38]/15 text-[#e59268]">
               <Radar className="h-4 w-4" />
             </div>
             <div>
-              <h1 className="text-base font-semibold text-white">Chess.com Game Scanner</h1>
-              <p className="text-xs text-slate-400">
+              <h1 className="font-serif text-lg font-medium text-[#f2ece4]">Chess.com Game Scanner</h1>
+              <p className="text-xs text-[#a39a90]">
                 Scan any public archive for Pawn Structure DNA &amp; extract real ≤7-piece endgames
                 for Tablebase practice.
               </p>
@@ -623,19 +624,19 @@ export function GameScanner({
             className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full lg:w-auto"
           >
             <div className="relative flex-1 sm:w-56">
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-500" />
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#766d64]" />
               <input
                 type="text"
                 value={usernameInput}
                 onChange={(e) => setUsernameInput(e.target.value)}
                 placeholder="Chess.com username..."
-                className="w-full rounded-lg border border-white/10 bg-[#0f1115] pl-8 pr-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:border-violet-400/60 focus:outline-none"
+                className="w-full rounded-lg border border-[#2a2622] bg-[#11100f] pl-8 pr-3 py-2 text-xs text-[#f2ece4] placeholder:text-[#766d64] focus:border-[#d96b38] focus:outline-none"
               />
             </div>
             <button
               type="submit"
               disabled={loading || loadingGames}
-              className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-violet-500 px-3.5 py-2 text-xs font-semibold text-white hover:bg-violet-400 disabled:opacity-50 transition-colors cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#d96b38] px-3.5 py-2 text-xs font-semibold text-[#f2ece4] hover:bg-[#e07949] disabled:opacity-50 transition-colors cursor-pointer whitespace-nowrap"
             >
               {loading || loadingGames ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -648,9 +649,9 @@ export function GameScanner({
         </div>
 
         {/* Featured GM Quick Pills + Archive/Time Controls */}
-        <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-white/5 pt-3">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-[#2a2622] pt-3">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[11px] font-medium text-slate-500 mr-1">Featured GMs:</span>
+            <span className="text-[11px] font-medium text-[#766d64] mr-1">Featured GMs:</span>
             {FEATURED_GM_PROFILES.map((gm) => {
               const isSelected = activeUsername === gm.username;
               return (
@@ -660,8 +661,8 @@ export function GameScanner({
                   onClick={() => void scanPlayer(gm.username)}
                   className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
                     isSelected
-                      ? 'border-violet-400/60 bg-violet-500/20 text-violet-200'
-                      : 'border-white/10 bg-white/[0.03] text-slate-300 hover:border-violet-400/40 hover:text-white'
+                      ? 'border-[#d96b38] bg-[#d96b38]/15 text-[#f2ece4]'
+                      : 'border-[#2a2622] bg-white/[0.03] text-[#c8bfb4] hover:border-[#d96b38]/50 hover:text-[#f2ece4]'
                   }`}
                 >
                   <span className="rounded bg-rose-500/20 px-1 text-[9px] font-bold text-rose-300">
@@ -681,8 +682,8 @@ export function GameScanner({
                 disabled={loadingGames}
                 className={`rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap ${
                   selectedArchive === ALL_ARCHIVES
-                    ? 'border-violet-400/60 bg-violet-500/25 text-violet-200'
-                    : 'border-white/10 bg-[#0f1115] text-slate-300 hover:border-violet-400/40 hover:text-white'
+                    ? 'border-[#d96b38] bg-[#d96b38]/20 text-[#f2ece4]'
+                    : 'border-[#2a2622] bg-[#11100f] text-[#c8bfb4] hover:border-[#d96b38]/50 hover:text-[#f2ece4]'
                 }`}
               >
                 All Time
@@ -692,7 +693,7 @@ export function GameScanner({
                 value={selectedArchive}
                 onChange={(e) => handleArchiveChange(e.target.value)}
                 aria-label="Select archive month"
-                className="rounded-lg border border-white/10 bg-[#0f1115] px-2.5 py-1.5 text-[11px] font-medium text-slate-200 focus:border-violet-400/60 focus:outline-none cursor-pointer"
+                className="rounded-lg border border-[#2a2622] bg-[#11100f] px-2.5 py-1.5 text-[11px] font-medium text-[#e5ddd2] focus:border-[#d96b38] focus:outline-none cursor-pointer"
               >
                 <option value={ALL_ARCHIVES}>
                   All Time ({archives.length} months)
@@ -719,7 +720,7 @@ export function GameScanner({
                 </button>
               )}
 
-              <div className="inline-flex flex-wrap rounded-lg border border-white/10 bg-[#0f1115] p-0.5">
+              <div className="inline-flex flex-wrap rounded-lg border border-[#2a2622] bg-[#11100f] p-0.5">
                 {(['all', 'blitz', 'rapid', 'bullet', 'daily'] as const).map((tc) => {
                   const count = rawTimeClassCounts[tc];
                   return (
@@ -729,8 +730,8 @@ export function GameScanner({
                       onClick={() => handleTimeClassChange(tc)}
                       className={`rounded px-2 py-1 text-[10px] font-semibold capitalize transition-colors cursor-pointer whitespace-nowrap ${
                         timeClassFilter === tc
-                          ? 'bg-violet-500/25 text-violet-200'
-                          : 'text-slate-400 hover:text-slate-200'
+                          ? 'bg-[#d96b38]/20 text-[#f2ece4]'
+                          : 'text-[#a39a90] hover:text-[#e5ddd2]'
                       }`}
                     >
                       {tc}
@@ -756,18 +757,18 @@ export function GameScanner({
 
       {/* Empty Hero State (before first scan) */}
       {!profile && !loading && (
-        <section className="rounded-xl border border-white/10 bg-[#151821] p-8 text-center space-y-4">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-violet-500/30 bg-violet-500/10 text-violet-300">
+        <section className="rounded-lg border border-[#2a2622] bg-[#181614] p-8 text-center space-y-4">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-[#3b352f] bg-[#d96b38]/10 text-[#e59268]">
             <Sparkles className="h-6 w-6" />
           </div>
           <div className="max-w-lg mx-auto space-y-1.5">
-            <h2 className="text-lg font-semibold text-white">
+            <h2 className="text-lg font-semibold text-[#f2ece4]">
               Turn Your Real Chess.com Games Into Targeted Study
             </h2>
-            <p className="text-xs leading-relaxed text-slate-400">
+            <p className="text-xs leading-relaxed text-[#a39a90]">
               Enter any Chess.com username above — or click a featured Grandmaster like{' '}
-              <span className="text-slate-200 font-medium">Hikaru</span> or{' '}
-              <span className="text-slate-200 font-medium">MagnusCarlsen</span> — to classify your
+              <span className="text-[#e5ddd2] font-medium">Hikaru</span> or{' '}
+              <span className="text-[#e5ddd2] font-medium">MagnusCarlsen</span> — to classify your
               pawn structures, spot your weakest formations, and launch extracted ≤7-piece endgames
               directly into the Lichess Tablebase Lab.
             </p>
@@ -776,7 +777,7 @@ export function GameScanner({
             <button
               type="button"
               onClick={() => void scanPlayer('hikaru')}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-violet-400/50 bg-violet-500/20 px-4 py-2 text-xs font-semibold text-violet-200 hover:bg-violet-500/30 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#d96b38]/70 bg-[#d96b38]/15 px-4 py-2 text-xs font-semibold text-[#f2ece4] hover:bg-[#d96b38]/25 cursor-pointer"
             >
               Scan Hikaru&apos;s Recent Games
               <ArrowRight className="h-3.5 w-3.5" />
@@ -784,7 +785,7 @@ export function GameScanner({
             <button
               type="button"
               onClick={() => void scanPlayer('magnuscarlsen')}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-4 py-2 text-xs font-semibold text-slate-200 hover:bg-white/10 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#3b352f] bg-white/5 px-4 py-2 text-xs font-semibold text-[#e5ddd2] hover:bg-white/10 cursor-pointer"
             >
               Scan MagnusCarlsen
             </button>
@@ -794,8 +795,8 @@ export function GameScanner({
 
       {/* Loading Skeleton */}
       {(loading || (loadingGames && analyzedGames.length === 0)) && (
-        <section className="rounded-xl border border-white/10 bg-[#151821] p-10 flex flex-col items-center justify-center gap-3 text-slate-300">
-          <Loader2 className="h-6 w-6 animate-spin text-violet-400" />
+        <section className="rounded-lg border border-[#2a2622] bg-[#181614] p-10 flex flex-col items-center justify-center gap-3 text-[#c8bfb4]">
+          <Loader2 className="h-6 w-6 animate-spin text-[#d96b38]" />
           <div className="text-xs font-medium">
             {loading
               ? `Fetching profile & archives for ${activeUsername}...`
@@ -811,17 +812,17 @@ export function GameScanner({
           {/* LEFT: Player Profile + Analyzed Games List */}
           <aside className="min-w-0 space-y-4 lg:col-span-2 xl:col-span-1 xl:sticky xl:top-20 xl:max-h-[calc(100vh-6rem)] xl:overflow-y-auto">
             {/* Player Profile Card */}
-            <div className="rounded-xl border border-white/10 bg-[#151821] p-3.5 space-y-3">
+            <div className="rounded-lg border border-[#2a2622] bg-[#181614] p-3.5 space-y-3">
               <div className="flex items-center gap-3">
                 {profile.avatar ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
                     src={profile.avatar}
                     alt={profile.username}
-                    className="h-11 w-11 rounded-lg object-cover border border-white/10 shrink-0 bg-[#0f1115]"
+                    className="h-11 w-11 rounded-lg object-cover border border-[#2a2622] shrink-0 bg-[#11100f]"
                   />
                 ) : (
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-violet-500/30 bg-violet-500/15 font-mono text-sm font-bold text-violet-200">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-[#3b352f] bg-[#d96b38]/15 font-mono text-sm font-bold text-[#f2ece4]">
                     {initials}
                   </div>
                 )}
@@ -832,11 +833,11 @@ export function GameScanner({
                         {profile.title}
                       </span>
                     )}
-                    <h2 className="text-sm font-semibold text-white truncate">
+                    <h2 className="text-sm font-semibold text-[#f2ece4] truncate">
                       {profile.username}
                     </h2>
                   </div>
-                  <div className="flex items-center gap-2 text-[11px] text-slate-400">
+                  <div className="flex items-center gap-2 text-[11px] text-[#a39a90]">
                     <span className="truncate">{profile.name || 'Chess.com Player'}</span>
                     <a
                       href={profile.url}
@@ -852,27 +853,27 @@ export function GameScanner({
               </div>
 
               <div className="grid grid-cols-3 gap-1.5 text-center">
-                <div className="rounded-lg border border-white/5 bg-[#0f1115] p-1.5">
-                  <div className="text-[10px] text-slate-500">Blitz</div>
+                <div className="rounded-lg border border-[#2a2622] bg-[#11100f] p-1.5">
+                  <div className="text-[10px] text-[#766d64]">Blitz</div>
                   <div className="font-mono text-xs font-bold text-amber-300">
                     {stats?.chess_blitz?.last?.rating ?? '—'}
                   </div>
                 </div>
-                <div className="rounded-lg border border-white/5 bg-[#0f1115] p-1.5">
-                  <div className="text-[10px] text-slate-500">Rapid</div>
+                <div className="rounded-lg border border-[#2a2622] bg-[#11100f] p-1.5">
+                  <div className="text-[10px] text-[#766d64]">Rapid</div>
                   <div className="font-mono text-xs font-bold text-emerald-300">
                     {stats?.chess_rapid?.last?.rating ?? '—'}
                   </div>
                 </div>
-                <div className="rounded-lg border border-white/5 bg-[#0f1115] p-1.5">
-                  <div className="text-[10px] text-slate-500">Bullet</div>
+                <div className="rounded-lg border border-[#2a2622] bg-[#11100f] p-1.5">
+                  <div className="text-[10px] text-[#766d64]">Bullet</div>
                   <div className="font-mono text-xs font-bold text-sky-300">
                     {stats?.chess_bullet?.last?.rating ?? '—'}
                   </div>
                 </div>
               </div>
 
-              <div className="flex items-center justify-between text-[11px] text-slate-400 border-t border-white/5 pt-2">
+              <div className="flex items-center justify-between text-[11px] text-[#a39a90] border-t border-[#2a2622] pt-2">
                 <span>
                   {totalMatchingRaw > timeFilteredGames.length
                     ? `Latest ${timeFilteredGames.length} of ${totalMatchingRaw} games`
@@ -883,7 +884,7 @@ export function GameScanner({
                 </span>
               </div>
               {scanProgress && (
-                <div className="flex items-center gap-1.5 text-[10px] text-violet-300 font-medium">
+                <div className="flex items-center gap-1.5 text-[10px] text-[#e59268] font-medium">
                   <Loader2 className="h-3 w-3 animate-spin shrink-0" />
                   <span className="truncate">{scanProgress}</span>
                 </div>
@@ -891,16 +892,16 @@ export function GameScanner({
             </div>
 
             {/* Games Feed */}
-            <div className="rounded-xl border border-white/10 bg-[#151821] p-3 space-y-2.5">
+            <div className="rounded-lg border border-[#2a2622] bg-[#181614] p-3 space-y-2.5">
               <div className="flex items-center justify-between gap-2 px-1">
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-[#a39a90]">
                   Analyzed Games
                 </h3>
                 {structureFilterId && (
                   <button
                     type="button"
                     onClick={() => setStructureFilterId(null)}
-                    className="text-[10px] font-medium text-violet-300 hover:text-violet-200 cursor-pointer"
+                    className="text-[10px] font-medium text-[#e59268] hover:text-[#f2ece4] cursor-pointer"
                   >
                     Clear filter
                   </button>
@@ -921,8 +922,8 @@ export function GameScanner({
                     onClick={() => setGameTagFilter(tab.id)}
                     className={`rounded-md border px-2 py-0.5 text-[10px] font-medium cursor-pointer transition-colors ${
                       gameTagFilter === tab.id
-                        ? 'border-violet-400/50 bg-violet-500/20 text-violet-200'
-                        : 'border-white/10 bg-white/[0.02] text-slate-400 hover:text-slate-200'
+                        ? 'border-[#d96b38]/70 bg-[#d96b38]/15 text-[#f2ece4]'
+                        : 'border-[#2a2622] bg-white/[0.02] text-[#a39a90] hover:text-[#e5ddd2]'
                     }`}
                   >
                     {tab.label}
@@ -932,7 +933,7 @@ export function GameScanner({
 
               <div className="space-y-1 max-h-[420px] xl:max-h-none overflow-y-auto pr-0.5">
                 {visibleGames.length === 0 ? (
-                  <div className="rounded-lg border border-white/5 bg-[#0f1115] p-4 text-center text-[11px] text-slate-400 space-y-2.5">
+                  <div className="rounded-lg border border-[#2a2622] bg-[#11100f] p-4 text-center text-[11px] text-[#a39a90] space-y-2.5">
                     <div>
                       {loadingGames
                         ? scanProgress || 'Loading games...'
@@ -950,7 +951,7 @@ export function GameScanner({
                         <button
                           type="button"
                           onClick={() => handleArchiveChange(ALL_ARCHIVES)}
-                          className="inline-flex items-center gap-1 rounded-md border border-violet-400/50 bg-violet-500/20 px-2.5 py-1 text-[11px] font-semibold text-violet-200 hover:bg-violet-500/30 cursor-pointer"
+                          className="inline-flex items-center gap-1 rounded-md border border-[#d96b38]/70 bg-[#d96b38]/15 px-2.5 py-1 text-[11px] font-semibold text-[#f2ece4] hover:bg-[#d96b38]/25 cursor-pointer"
                         >
                           Scan All Time History
                         </button>
@@ -981,8 +982,8 @@ export function GameScanner({
                         onClick={() => handleSelectGame(g)}
                         className={`w-full rounded-lg border px-2.5 py-2 text-left transition-all cursor-pointer ${
                           isSelected
-                            ? 'border-violet-500/50 bg-violet-500/10 text-white'
-                            : 'border-transparent bg-transparent text-slate-300 hover:border-white/10 hover:bg-white/[0.04]'
+                            ? 'border-[#d96b38]/70 bg-[#d96b38]/10 text-[#f2ece4]'
+                            : 'border-transparent bg-transparent text-[#c8bfb4] hover:border-[#2a2622] hover:bg-white/[0.04]'
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2">
@@ -998,7 +999,7 @@ export function GameScanner({
                             <span className="text-xs font-medium truncate">
                               vs {g.opponent}
                             </span>
-                            <span className="text-[10px] font-mono text-slate-500 shrink-0">
+                            <span className="text-[10px] font-mono text-[#766d64] shrink-0">
                               {g.opponentRating}
                             </span>
                           </div>
@@ -1009,7 +1010,7 @@ export function GameScanner({
                           </span>
                         </div>
                         <div className="mt-1 flex flex-wrap items-center gap-1 text-[10px]">
-                          <span className="text-slate-500 capitalize">{g.timeClass}</span>
+                          <span className="text-[#766d64] capitalize">{g.timeClass}</span>
                           {g.structure && (
                             <span className="rounded bg-emerald-500/15 px-1.5 py-0.2 text-emerald-300 font-medium">
                               {g.structure.shortName} {g.structure.confidence}%
@@ -1031,25 +1032,25 @@ export function GameScanner({
 
           {/* CENTER: Interactive Replay Board */}
           <section className="min-w-0 flex flex-col items-center gap-3">
-            <div className="w-full max-w-[540px] min-h-[68px] flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#151821] px-3.5 py-2.5">
+            <div className="w-full max-w-[540px] min-h-[68px] flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 rounded-lg border border-[#2a2622] bg-[#181614] px-3.5 py-2.5">
               <div className="min-w-0 flex-1">
                 {activeGame ? (
                   <>
                     <div className="flex items-center gap-2 min-w-0">
-                      <h2 className="text-sm sm:text-base font-semibold text-white truncate">
+                      <h2 className="text-sm sm:text-base font-semibold text-[#f2ece4] truncate">
                         {activeGame.white.username} ({activeGame.white.rating}) vs{' '}
                         {activeGame.black.username} ({activeGame.black.rating})
                       </h2>
                     </div>
-                    <div className="mt-0.5 flex items-center gap-2 text-[11px] text-slate-400 truncate">
+                    <div className="mt-0.5 flex items-center gap-2 text-[11px] text-[#a39a90] truncate">
                       <span>{activeGame.date}</span>
                       <span>·</span>
-                      <span className="font-mono text-slate-300">{activeGame.eco}</span>
+                      <span className="font-mono text-[#c8bfb4]">{activeGame.eco}</span>
                       <span className="truncate">{activeGame.openingName}</span>
                     </div>
                   </>
                 ) : (
-                  <div className="text-sm text-slate-400">Select a game to replay</div>
+                  <div className="text-sm text-[#a39a90]">Select a game to replay</div>
                 )}
               </div>
 
@@ -1060,7 +1061,7 @@ export function GameScanner({
                   className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
                     showEvalBar
                       ? 'border-sky-400/60 bg-sky-500/20 text-sky-200'
-                      : 'border-white/15 bg-white/5 text-slate-300 hover:bg-white/10'
+                      : 'border-[#3b352f] bg-white/5 text-[#c8bfb4] hover:bg-white/10'
                   }`}
                 >
                   <Activity className="h-3.5 w-3.5" />
@@ -1071,8 +1072,8 @@ export function GameScanner({
                   onClick={() => setSkeletonMode((s) => !s)}
                   className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
                     skeletonMode
-                      ? 'border-emerald-400/60 bg-emerald-500/20 text-emerald-200'
-                      : 'border-white/15 bg-white/5 text-slate-300 hover:bg-white/10'
+                      ? 'border-emerald-400/60 bg-[#211e1b] text-[#f2ece4]'
+                      : 'border-[#3b352f] bg-white/5 text-[#c8bfb4] hover:bg-white/10'
                   }`}
                 >
                   {skeletonMode ? (
@@ -1086,9 +1087,9 @@ export function GameScanner({
             </div>
 
             {/* Fixed-height Move / Jump Banner */}
-            <div className="w-full max-w-[540px] h-[40px] flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-[#151821] px-3 text-xs overflow-hidden">
+            <div className="w-full max-w-[540px] h-[40px] flex items-center justify-between gap-2 rounded-lg border border-[#2a2622] bg-[#181614] px-3 text-xs overflow-hidden">
               <div className="flex items-center gap-2 min-w-0 flex-1">
-                <span className="font-mono text-[11px] font-semibold text-violet-300 shrink-0">
+                <span className="font-mono text-[11px] font-semibold text-[#e59268] shrink-0">
                   {clampedCursor === 0
                     ? 'Start'
                     : `Move ${Math.ceil(clampedCursor / 2)}${clampedCursor % 2 === 1 ? '.' : '...'} ${currentFrame.san ?? ''}`}
@@ -1148,13 +1149,13 @@ export function GameScanner({
             {/* Controls Row */}
             <div className="w-full max-w-[540px] flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <div className="inline-flex items-center rounded-lg border border-white/10 bg-[#151821] p-0.5">
+                <div className="inline-flex items-center rounded-lg border border-[#2a2622] bg-[#181614] p-0.5">
                   <button
                     type="button"
                     onClick={goStart}
                     disabled={!canStepBack}
                     aria-label="Go to start"
-                    className="rounded-md p-1.5 text-slate-300 hover:bg-white/10 hover:text-white disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                    className="rounded-md p-1.5 text-[#c8bfb4] hover:bg-white/10 hover:text-[#f2ece4] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
                   >
                     <ChevronsLeft className="h-3.5 w-3.5" />
                   </button>
@@ -1163,7 +1164,7 @@ export function GameScanner({
                     onClick={goBack}
                     disabled={!canStepBack}
                     aria-label="Previous move"
-                    className="rounded-md p-1.5 text-slate-300 hover:bg-white/10 hover:text-white disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                    className="rounded-md p-1.5 text-[#c8bfb4] hover:bg-white/10 hover:text-[#f2ece4] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
                   >
                     <ChevronLeft className="h-3.5 w-3.5" />
                   </button>
@@ -1172,7 +1173,7 @@ export function GameScanner({
                     onClick={goForward}
                     disabled={!canStepForward}
                     aria-label="Next move"
-                    className="rounded-md p-1.5 text-slate-300 hover:bg-white/10 hover:text-white disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                    className="rounded-md p-1.5 text-[#c8bfb4] hover:bg-white/10 hover:text-[#f2ece4] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
                   >
                     <ChevronRight className="h-3.5 w-3.5" />
                   </button>
@@ -1181,7 +1182,7 @@ export function GameScanner({
                     onClick={goEnd}
                     disabled={!canStepForward}
                     aria-label="Go to end"
-                    className="rounded-md p-1.5 text-slate-300 hover:bg-white/10 hover:text-white disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                    className="rounded-md p-1.5 text-[#c8bfb4] hover:bg-white/10 hover:text-[#f2ece4] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
                   >
                     <ChevronsRight className="h-3.5 w-3.5" />
                   </button>
@@ -1190,7 +1191,7 @@ export function GameScanner({
                 <button
                   type="button"
                   onClick={() => setOrientation((o) => (o === 'white' ? 'black' : 'white'))}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#151821] px-2.5 py-1.5 text-xs font-medium text-slate-300 hover:text-white cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#2a2622] bg-[#181614] px-2.5 py-1.5 text-xs font-medium text-[#c8bfb4] hover:text-[#f2ece4] cursor-pointer"
                 >
                   <FlipVertical2 className="h-3.5 w-3.5" />
                   Flip
@@ -1203,7 +1204,7 @@ export function GameScanner({
                     className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium cursor-pointer ${
                       showBreaksOverlay
                         ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-200'
-                        : 'border-white/10 bg-[#151821] text-slate-400 hover:text-white'
+                        : 'border-[#2a2622] bg-[#181614] text-[#a39a90] hover:text-[#f2ece4]'
                     }`}
                   >
                     <Target className="h-3.5 w-3.5" />
@@ -1212,7 +1213,7 @@ export function GameScanner({
                 )}
               </div>
 
-              <span className="font-mono text-[11px] text-slate-500">
+              <span className="font-mono text-[11px] text-[#766d64]">
                 {clampedCursor}/{replayFrames.length - 1} plies
               </span>
             </div>
@@ -1253,8 +1254,37 @@ export function GameScanner({
             )}
           </section>
 
-          {/* RIGHT: Pawn Structure DNA & Coach Recommendations */}
-          <aside className="min-w-0 space-y-4">
+          {/* RIGHT: Tabbed Studio Inspector */}
+          <aside className="min-w-0 space-y-3">
+            <div
+              role="tablist"
+              aria-label="Scanner inspector panels"
+              className="flex border-b border-[#2a2622]"
+            >
+              {(
+                [
+                  { id: 'dna', label: 'DNA & Insights' },
+                  { id: 'coach', label: 'AI Coach' },
+                ] as const
+              ).map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={rightTab === t.id}
+                  onClick={() => setRightTab(t.id)}
+                  className={`flex-1 border-b-2 px-2 py-2 text-xs font-medium transition-colors cursor-pointer ${
+                    rightTab === t.id
+                      ? 'border-[#d96b38] text-[#f2ece4]'
+                      : 'border-transparent text-[#a39a90] hover:text-[#f2ece4]'
+                  }`}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+
+            <div className={rightTab === 'coach' ? 'space-y-3' : 'hidden'}>
             {activeGame && (
               <ChessAiCoachPanel
                 fen={currentFrame.fen}
@@ -1277,10 +1307,13 @@ export function GameScanner({
                 onPreviewMoveArrow={setCoachPreviewArrow}
               />
             )}
+            </div>
+
+            <div className={rightTab === 'dna' ? 'space-y-3' : 'hidden'}>
             {/* Coach Highlights */}
             {(dna.strongest || dna.weakest) && (
-              <div className="rounded-xl border border-white/10 bg-[#151821] p-4 space-y-3">
-                <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
+              <div className="rounded-lg border border-[#2a2622] bg-[#181614] p-4 space-y-3">
+                <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#a39a90]">
                   <Swords className="h-3.5 w-3.5 text-amber-400" />
                   Coach Takeaways
                 </div>
@@ -1296,8 +1329,8 @@ export function GameScanner({
                         {dna.strongest.scoreRate}% score
                       </span>
                     </div>
-                    <div className="text-sm font-semibold text-white">{dna.strongest.name}</div>
-                    <div className="text-[11px] text-slate-400">
+                    <div className="text-sm font-semibold text-[#f2ece4]">{dna.strongest.name}</div>
+                    <div className="text-[11px] text-[#a39a90]">
                       {dna.strongest.games}g · {dna.strongest.wins}W / {dna.strongest.draws}D /{' '}
                       {dna.strongest.losses}L
                     </div>
@@ -1315,8 +1348,8 @@ export function GameScanner({
                         {dna.weakest.scoreRate}% score
                       </span>
                     </div>
-                    <div className="text-sm font-semibold text-white">{dna.weakest.name}</div>
-                    <div className="text-[11px] text-slate-400">
+                    <div className="text-sm font-semibold text-[#f2ece4]">{dna.weakest.name}</div>
+                    <div className="text-[11px] text-[#a39a90]">
                       {dna.weakest.games}g · {dna.weakest.wins}W / {dna.weakest.draws}D /{' '}
                       {dna.weakest.losses}L
                     </div>
@@ -1342,19 +1375,19 @@ export function GameScanner({
             )}
 
             {/* Full Pawn Structure DNA Breakdown */}
-            <div className="rounded-xl border border-white/10 bg-[#151821] p-4 space-y-3">
+            <div className="rounded-lg border border-[#2a2622] bg-[#181614] p-4 space-y-3">
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
-                  <BarChart3 className="h-3.5 w-3.5 text-violet-400" />
+                <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#a39a90]">
+                  <BarChart3 className="h-3.5 w-3.5 text-[#d96b38]" />
                   Pawn Structure DNA
                 </div>
-                <span className="text-[11px] text-slate-500 font-mono">
+                <span className="text-[11px] text-[#766d64] font-mono">
                   {dna.totalWithStructure}/{timeFilteredGames.length} matched
                 </span>
               </div>
 
               {dna.stats.length === 0 ? (
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-[#766d64]">
                   No pawn structures matched the current filter yet. Try switching to All time
                   classes or scanning another month.
                 </p>
@@ -1376,13 +1409,13 @@ export function GameScanner({
                         }
                         className={`w-full rounded-lg border p-2.5 text-left transition-all cursor-pointer ${
                           active
-                            ? 'border-violet-400/60 bg-violet-500/10'
-                            : 'border-white/5 bg-[#0f1115] hover:border-white/20'
+                            ? 'border-[#d96b38] bg-[#d96b38]/10'
+                            : 'border-[#2a2622] bg-[#11100f] hover:border-[#3b352f]'
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2 text-xs">
-                          <span className="font-semibold text-white truncate">{st.shortName}</span>
-                          <span className="shrink-0 font-mono text-[11px] text-slate-300">
+                          <span className="font-semibold text-[#f2ece4] truncate">{st.shortName}</span>
+                          <span className="shrink-0 font-mono text-[11px] text-[#c8bfb4]">
                             {st.scoreRate}% · {st.games}g
                           </span>
                         </div>
@@ -1397,7 +1430,7 @@ export function GameScanner({
                             <div className="h-full bg-rose-400" style={{ width: `${lPct}%` }} />
                           )}
                         </div>
-                        <div className="mt-1 flex items-center justify-between text-[10px] text-slate-500 font-mono">
+                        <div className="mt-1 flex items-center justify-between text-[10px] text-[#766d64] font-mono">
                           <span>
                             {st.wins}W / {st.draws}D / {st.losses}L
                           </span>
@@ -1408,6 +1441,7 @@ export function GameScanner({
                   })}
                 </div>
               )}
+            </div>
             </div>
           </aside>
         </div>

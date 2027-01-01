@@ -1,8 +1,16 @@
 import type { Metadata } from 'next';
-import { Inter, JetBrains_Mono } from 'next/font/google';
+import { Inter, JetBrains_Mono, Newsreader } from 'next/font/google';
 import { Analytics } from '@vercel/analytics/next';
 import { TrainingProvider } from '@/context/TrainingContext';
 import './globals.css';
+
+const newsreader = Newsreader({
+  subsets: ['latin'],
+  weight: ['400', '500', '600'],
+  style: ['normal', 'italic'],
+  variable: '--font-newsreader',
+  display: 'swap',
+});
 
 const inter = Inter({
   subsets: ['latin'],
@@ -46,8 +54,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${inter.variable} ${jetbrainsMono.variable} dark`}>
-      <body className="font-sans antialiased bg-[#0f1115] text-[#e6edf3] selection:bg-emerald-500/30 selection:text-emerald-200 overflow-x-hidden">
+    <html lang="en" className={`${newsreader.variable} ${inter.variable} ${jetbrainsMono.variable} dark`}>
+      <body className="font-sans antialiased bg-[#11100f] text-[#f2ece4] selection:bg-[#d96b38]/30 selection:text-[#f2ece4] overflow-x-hidden">
         <TrainingProvider>{children}</TrainingProvider>
         <Analytics />
       </body>

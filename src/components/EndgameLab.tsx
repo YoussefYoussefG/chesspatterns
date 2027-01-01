@@ -205,6 +205,7 @@ export function EndgameLab({
   const [engineThinking, setEngineThinking] = useState(false);
   const [hintArrow, setHintArrow] = useState<BoardArrow | null>(null);
   const [coachPreviewArrow, setCoachPreviewArrow] = useState<[Key, Key] | null>(null);
+  const [rightTab, setRightTab] = useState<'lab' | 'coach'>('lab');
 
   const abortRef = useRef<AbortController | null>(null);
   const replyTimerRef = useRef<number | null>(null);
@@ -727,12 +728,12 @@ export function EndgameLab({
   return (
     <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[248px_minmax(0,1fr)_360px] gap-5 items-start">
       {/* LEFT SIDEBAR: Classic Theoretical Endgames */}
-      <aside className="min-w-0 rounded-xl border border-white/10 bg-[#151821] p-3 lg:col-span-2 xl:col-span-1 xl:sticky xl:top-20 xl:max-h-[calc(100vh-6rem)] xl:overflow-y-auto">
+      <aside className="min-w-0 rounded-lg border border-[#2a2622] bg-[#181614] p-3 lg:col-span-2 xl:col-span-1 xl:sticky xl:top-20 xl:max-h-[calc(100vh-6rem)] xl:overflow-y-auto">
         <div className="mb-2 flex items-center justify-between px-2">
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-[#a39a90]">
             Endgame Library
           </h2>
-          <span className="rounded-full bg-white/5 px-2 py-0.5 text-[11px] font-medium text-slate-400">
+          <span className="rounded-full bg-white/5 px-2 py-0.5 text-[11px] font-medium text-[#a39a90]">
             {endgameMasteredCount}/{ENDGAMES.length}
           </span>
         </div>
@@ -748,7 +749,7 @@ export function EndgameLab({
         <div className="space-y-4">
           {grouped.map(([category, items]) => (
             <div key={category}>
-              <div className="mb-1.5 px-2 text-[11px] font-medium text-slate-500">
+              <div className="mb-1.5 px-2 text-[11px] font-medium text-[#766d64]">
                 {category}
               </div>
               <div className="space-y-1">
@@ -764,8 +765,8 @@ export function EndgameLab({
                       onClick={() => handleSelectEndgame(item)}
                       className={`w-full rounded-lg border px-3 py-2.5 text-left transition-all cursor-pointer ${
                         active
-                          ? 'border-sky-500/50 bg-sky-500/10 text-white shadow-sm'
-                          : 'border-transparent bg-transparent text-slate-300 hover:border-white/10 hover:bg-white/[0.04]'
+                          ? 'border-[#d96b38] bg-[#211e1b] text-[#f2ece4] shadow-sm'
+                          : 'border-transparent bg-transparent text-[#c8bfb4] hover:border-[#2a2622] hover:bg-white/[0.04]'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
@@ -787,7 +788,7 @@ export function EndgameLab({
                         ) : null}
                       </div>
                       <div className="mt-1 flex items-center gap-2">
-                        <span className="text-[10px] font-medium text-slate-500">
+                        <span className="text-[10px] font-medium text-[#766d64]">
                           {item.difficulty}
                         </span>
                         <span
@@ -811,13 +812,13 @@ export function EndgameLab({
 
       {/* CENTER: Board, EvalBar, Mirror Button, WDL Feedback */}
       <section className="min-w-0 flex flex-col items-center gap-3">
-        <div className="w-full max-w-[540px] min-h-[68px] flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#151821] px-3.5 py-2.5">
+        <div className="w-full max-w-[540px] min-h-[68px] flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 rounded-lg border border-[#2a2622] bg-[#181614] px-3.5 py-2.5">
           <div className="min-w-0 flex-1">
-            <h1 className="text-base font-semibold text-white truncate">
+            <h1 className="font-serif text-lg font-medium text-[#f2ece4] truncate">
               {customEndgame ? customEndgame.title : activeEndgame.name}
             </h1>
             <div className="mt-0.5 h-[20px] flex items-center gap-2 min-w-0 overflow-hidden">
-              <span className="text-xs text-slate-400 truncate">
+              <span className="text-xs text-[#a39a90] truncate">
                 {customEndgame ? customEndgame.subtitle : activeEndgame.category}
               </span>
               <span
@@ -835,13 +836,13 @@ export function EndgameLab({
                 <button
                   type="button"
                   onClick={() => onClearCustomEndgame?.()}
-                  className="shrink-0 rounded-full border border-white/15 bg-white/5 px-1.5 py-0.5 text-[10px] font-semibold text-slate-300 hover:bg-white/10 hover:text-white cursor-pointer"
+                  className="shrink-0 rounded-full border border-[#3b352f] bg-white/5 px-1.5 py-0.5 text-[10px] font-semibold text-[#c8bfb4] hover:bg-white/10 hover:text-[#f2ece4] cursor-pointer"
                 >
                   Library
                 </button>
               )}
               {mirrored && (
-                <span className="shrink-0 rounded-full border border-violet-400/40 bg-violet-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-violet-200">
+                <span className="shrink-0 rounded-full border border-[#d96b38]/50 bg-[#d96b38]/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#f2ece4]">
                   Mirrored
                 </span>
               )}
@@ -855,7 +856,7 @@ export function EndgameLab({
               className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
                 showEvalBar
                   ? 'border-sky-400/60 bg-sky-500/20 text-sky-200'
-                  : 'border-white/15 bg-white/5 text-slate-300 hover:bg-white/10'
+                  : 'border-[#3b352f] bg-white/5 text-[#c8bfb4] hover:bg-white/10'
               }`}
             >
               <Activity className="h-3.5 w-3.5" />
@@ -868,8 +869,8 @@ export function EndgameLab({
               title="Flip Colors / Test Understanding"
               className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
                 mirrored
-                  ? 'border-violet-400/60 bg-violet-500/20 text-violet-200'
-                  : 'border-white/15 bg-white/5 text-slate-200 hover:bg-white/10'
+                  ? 'border-[#d96b38] bg-[#d96b38]/15 text-[#f2ece4]'
+                  : 'border-[#3b352f] bg-white/5 text-[#e5ddd2] hover:bg-white/10'
               }`}
             >
               <Repeat className="h-3.5 w-3.5" />
@@ -889,7 +890,7 @@ export function EndgameLab({
                   ? 'border-rose-500/50 bg-rose-500/15 text-rose-200'
                   : feedback?.severity === 'good'
                     ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-200'
-                    : 'border-white/10 bg-[#151821] text-slate-300'
+                    : 'border-[#2a2622] bg-[#181614] text-[#c8bfb4]'
           }`}
         >
           {tbLoading || engineThinking ? (
@@ -936,7 +937,7 @@ export function EndgameLab({
                 <div className="text-[11px] opacity-85 mt-0.5 truncate">{feedback.detail}</div>
               </>
             ) : tbLoading ? (
-              <div className="text-slate-400 truncate">Querying Lichess Tablebase...</div>
+              <div className="text-[#a39a90] truncate">Querying Lichess Tablebase...</div>
             ) : currentWDL ? (
               <div className="flex items-center gap-2 min-w-0 overflow-hidden">
                 <span className="font-medium truncate">
@@ -948,7 +949,7 @@ export function EndgameLab({
                   {formatWDL(currentWDL)}
                 </span>
                 {tbEval?.dtz !== null && tbEval?.dtz !== undefined && tbEval.dtz !== 0 && (
-                  <span className="shrink-0 font-mono text-[11px] text-slate-400">
+                  <span className="shrink-0 font-mono text-[11px] text-[#a39a90]">
                     DTZ {Math.abs(tbEval.dtz)}
                   </span>
                 )}
@@ -960,7 +961,7 @@ export function EndgameLab({
             )}
           </div>
 
-          <div className="pt-2 border-t border-white/5 flex flex-wrap gap-2">
+          <div className="pt-2 border-t border-[#2a2622] flex flex-wrap gap-2">
             <button
               type="button"
               onClick={() => {
@@ -1013,14 +1014,14 @@ export function EndgameLab({
         <div className="w-full max-w-[540px] flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
             {/* Back / Forward Navigation Group */}
-            <div className="inline-flex items-center rounded-lg border border-white/10 bg-[#151821] p-0.5">
+            <div className="inline-flex items-center rounded-lg border border-[#2a2622] bg-[#181614] p-0.5">
               <button
                 type="button"
                 onClick={goStart}
                 disabled={!canStepBack}
                 title="Start (Home)"
                 aria-label="Go to start"
-                className="rounded-md p-1.5 text-slate-300 hover:bg-white/10 hover:text-white disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                className="rounded-md p-1.5 text-[#c8bfb4] hover:bg-white/10 hover:text-[#f2ece4] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
               >
                 <ChevronsLeft className="h-3.5 w-3.5" />
               </button>
@@ -1030,7 +1031,7 @@ export function EndgameLab({
                 disabled={!canStepBack}
                 title="Back (←)"
                 aria-label="Previous move"
-                className="rounded-md p-1.5 text-slate-300 hover:bg-white/10 hover:text-white disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                className="rounded-md p-1.5 text-[#c8bfb4] hover:bg-white/10 hover:text-[#f2ece4] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
               >
                 <ChevronLeft className="h-3.5 w-3.5" />
               </button>
@@ -1040,7 +1041,7 @@ export function EndgameLab({
                 disabled={!canStepForward}
                 title="Forward (→)"
                 aria-label="Next move"
-                className="rounded-md p-1.5 text-slate-300 hover:bg-white/10 hover:text-white disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                className="rounded-md p-1.5 text-[#c8bfb4] hover:bg-white/10 hover:text-[#f2ece4] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
               >
                 <ChevronRight className="h-3.5 w-3.5" />
               </button>
@@ -1050,7 +1051,7 @@ export function EndgameLab({
                 disabled={!canStepForward}
                 title="Latest (End)"
                 aria-label="Go to latest move"
-                className="rounded-md p-1.5 text-slate-300 hover:bg-white/10 hover:text-white disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                className="rounded-md p-1.5 text-[#c8bfb4] hover:bg-white/10 hover:text-[#f2ece4] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
               >
                 <ChevronsRight className="h-3.5 w-3.5" />
               </button>
@@ -1068,7 +1069,7 @@ export function EndgameLab({
             <button
               type="button"
               onClick={handleReset}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#151821] px-2.5 py-1.5 text-xs font-medium text-slate-300 hover:border-white/20 hover:text-white transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#2a2622] bg-[#181614] px-2.5 py-1.5 text-xs font-medium text-[#c8bfb4] hover:border-[#3b352f] hover:text-[#f2ece4] transition-colors cursor-pointer"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               Reset
@@ -1076,7 +1077,7 @@ export function EndgameLab({
             <button
               type="button"
               onClick={() => setOrientation((o) => (o === 'white' ? 'black' : 'white'))}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#151821] px-2.5 py-1.5 text-xs font-medium text-slate-300 hover:border-white/20 hover:text-white transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#2a2622] bg-[#181614] px-2.5 py-1.5 text-xs font-medium text-[#c8bfb4] hover:border-[#3b352f] hover:text-[#f2ece4] transition-colors cursor-pointer"
             >
               <FlipVertical2 className="h-3.5 w-3.5" />
               Flip
@@ -1084,7 +1085,7 @@ export function EndgameLab({
             <button
               type="button"
               onClick={handleCopyShareLink}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#151821] px-2.5 py-1.5 text-xs font-medium text-slate-300 hover:border-white/20 hover:text-white transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#2a2622] bg-[#181614] px-2.5 py-1.5 text-xs font-medium text-[#c8bfb4] hover:border-[#3b352f] hover:text-[#f2ece4] transition-colors cursor-pointer"
             >
               {linkCopied ? (
                 <Check className="h-3.5 w-3.5 text-emerald-400" />
@@ -1094,16 +1095,45 @@ export function EndgameLab({
               {linkCopied ? 'Copied' : 'Share'}
             </button>
           </div>
-          <span className="font-mono text-[11px] text-slate-500">
+          <span className="font-mono text-[11px] text-[#766d64]">
             {piecesOnBoard} / 7 pieces
           </span>
         </div>
       </section>
 
-      {/* RIGHT PANEL: Visual Overlays, Tablebase Status & Move Log, Principles */}
-      <aside className="min-w-0 space-y-4">
+      {/* RIGHT PANEL: Tabbed Studio Inspector */}
+      <aside className="min-w-0 space-y-3">
+        <div
+          role="tablist"
+          aria-label="Endgame inspector panels"
+          className="flex border-b border-[#2a2622]"
+        >
+          {(
+            [
+              { id: 'lab', label: 'Lab & Tablebase' },
+              { id: 'coach', label: 'AI Coach' },
+            ] as const
+          ).map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={rightTab === t.id}
+              onClick={() => setRightTab(t.id)}
+              className={`flex-1 border-b-2 px-2 py-2 text-xs font-medium transition-colors cursor-pointer ${
+                rightTab === t.id
+                  ? 'border-[#d96b38] text-[#f2ece4]'
+                  : 'border-transparent text-[#a39a90] hover:text-[#f2ece4]'
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+
+        <div className={rightTab === 'lab' ? 'space-y-3' : 'hidden'}>
         {customEndgame ? (
-          <div className="rounded-xl border border-amber-500/30 bg-[#151821] p-4 space-y-2.5">
+          <div className="rounded-xl border border-amber-500/30 bg-[#181614] p-4 space-y-2.5">
             <div className="flex items-center justify-between gap-2">
               <div className="text-xs font-semibold uppercase tracking-wider text-amber-300">
                 From Chess.com Game
@@ -1111,14 +1141,14 @@ export function EndgameLab({
               <button
                 type="button"
                 onClick={() => onClearCustomEndgame?.()}
-                className="rounded-md border border-white/10 bg-white/5 px-2 py-1 text-[11px] font-medium text-slate-300 hover:bg-white/10 hover:text-white cursor-pointer"
+                className="rounded-md border border-[#2a2622] bg-white/5 px-2 py-1 text-[11px] font-medium text-[#c8bfb4] hover:bg-white/10 hover:text-[#f2ece4] cursor-pointer"
               >
                 Return to Library
               </button>
             </div>
-            <p className="text-xs text-slate-300 leading-relaxed">
+            <p className="text-xs text-[#c8bfb4] leading-relaxed">
               {customEndgame.subtitle}. Play every move against the live 7-piece Lichess
-              Tablebase or click <span className="text-violet-200 font-medium">Flip Colors</span> to
+              Tablebase or click <span className="text-[#f2ece4] font-medium">Flip Colors</span> to
               test the reversed side.
             </p>
             {customEndgame.gameUrl && (
@@ -1133,8 +1163,8 @@ export function EndgameLab({
             )}
           </div>
         ) : (
-        <div className="rounded-xl border border-white/10 bg-[#151821] p-4">
-          <div className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
+        <div className="rounded-lg border border-[#2a2622] bg-[#181614] p-4">
+          <div className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#a39a90]">
             <Layers className="h-3.5 w-3.5 text-emerald-400" />
             Visual Overlays
           </div>
@@ -1153,8 +1183,8 @@ export function EndgameLab({
                   }
                   className={`w-full rounded-lg border p-2.5 text-left transition-all cursor-pointer ${
                     checked
-                      ? 'border-white/20 bg-white/[0.06] text-white'
-                      : 'border-white/5 bg-white/[0.02] text-slate-400 hover:border-white/15'
+                      ? 'border-[#3b352f] bg-white/[0.06] text-[#f2ece4]'
+                      : 'border-[#2a2622] bg-white/[0.02] text-[#a39a90] hover:border-[#3b352f]'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -1174,7 +1204,7 @@ export function EndgameLab({
                       <span className="h-3 w-3 rounded-full bg-white shadow" />
                     </span>
                   </div>
-                  <p className="mt-1 pl-4 text-[11px] leading-snug text-slate-400">
+                  <p className="mt-1 pl-4 text-[11px] leading-snug text-[#a39a90]">
                     {ov.description}
                   </p>
                 </button>
@@ -1183,8 +1213,9 @@ export function EndgameLab({
           </div>
         </div>
         )}
+        </div>
 
-        {/* Tablebase Status & Move Log */}
+        <div className={rightTab === 'coach' ? 'space-y-3' : 'hidden'}>
         <ChessAiCoachPanel
           fen={currentFen}
           moduleLabel="Endgame Mastery Lab"
@@ -1202,10 +1233,12 @@ export function EndgameLab({
           }}
           onPreviewMoveArrow={setCoachPreviewArrow}
         />
+        </div>
 
-        <div className="rounded-xl border border-white/10 bg-[#151821] p-4 space-y-3">
+        <div className={rightTab === 'lab' ? 'space-y-3' : 'hidden'}>
+        <div className="rounded-lg border border-[#2a2622] bg-[#181614] p-4 space-y-3">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
+            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#a39a90]">
               <Cpu className="h-3.5 w-3.5 text-sky-400" />
               Lichess Tablebase
             </div>
@@ -1236,44 +1269,44 @@ export function EndgameLab({
           </div>
 
           <div className="grid grid-cols-3 gap-2 text-center">
-            <div className="rounded-lg border border-white/5 bg-[#0f1115] px-2 py-2">
-              <div className="text-[10px] uppercase text-slate-500">Outcome</div>
-              <div className="mt-0.5 text-xs font-semibold text-white">
+            <div className="rounded-lg border border-[#2a2622] bg-[#11100f] px-2 py-2">
+              <div className="text-[10px] uppercase text-[#766d64]">Outcome</div>
+              <div className="mt-0.5 text-xs font-semibold text-[#f2ece4]">
                 {currentWDL ? formatWDL(currentWDL) : '—'}
               </div>
             </div>
-            <div className="rounded-lg border border-white/5 bg-[#0f1115] px-2 py-2">
-              <div className="text-[10px] uppercase text-slate-500">DTZ</div>
-              <div className="mt-0.5 font-mono text-xs font-semibold text-white">
+            <div className="rounded-lg border border-[#2a2622] bg-[#11100f] px-2 py-2">
+              <div className="text-[10px] uppercase text-[#766d64]">DTZ</div>
+              <div className="mt-0.5 font-mono text-xs font-semibold text-[#f2ece4]">
                 {tbEval?.dtz !== null && tbEval?.dtz !== undefined ? Math.abs(tbEval.dtz) : '—'}
               </div>
             </div>
-            <div className="rounded-lg border border-white/5 bg-[#0f1115] px-2 py-2">
-              <div className="text-[10px] uppercase text-slate-500">DTM</div>
-              <div className="mt-0.5 font-mono text-xs font-semibold text-white">
+            <div className="rounded-lg border border-[#2a2622] bg-[#11100f] px-2 py-2">
+              <div className="text-[10px] uppercase text-[#766d64]">DTM</div>
+              <div className="mt-0.5 font-mono text-xs font-semibold text-[#f2ece4]">
                 {tbEval?.dtm !== null && tbEval?.dtm !== undefined ? Math.abs(tbEval.dtm) : '—'}
               </div>
             </div>
           </div>
 
           <div>
-            <div className="mb-1.5 flex items-center justify-between text-[11px] text-slate-500">
+            <div className="mb-1.5 flex items-center justify-between text-[11px] text-[#766d64]">
               <span>Move Log</span>
               {moveChips.length > 0 && <span>Use ← / → or click</span>}
             </div>
             {moveChips.length === 0 ? (
-              <div className="rounded-lg border border-dashed border-white/10 bg-[#0f1115] px-3 py-3 text-center text-xs text-slate-500">
+              <div className="rounded-lg border border-dashed border-[#2a2622] bg-[#11100f] px-3 py-3 text-center text-xs text-[#766d64]">
                 Play a move on the board to challenge the perfect Tablebase.
               </div>
             ) : (
-              <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto rounded-lg border border-white/5 bg-[#0f1115] p-2">
+              <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto rounded-lg border border-[#2a2622] bg-[#11100f] p-2">
                 <button
                   type="button"
                   onClick={goStart}
                   className={`rounded px-2 py-0.5 font-mono text-[11px] cursor-pointer transition-colors ${
                     cursor === 0
                       ? 'bg-sky-500/25 text-sky-200 border border-sky-400/50'
-                      : 'bg-white/[0.04] text-slate-400 hover:text-white'
+                      : 'bg-white/[0.04] text-[#a39a90] hover:text-[#f2ece4]'
                   }`}
                 >
                   Start
@@ -1294,9 +1327,9 @@ export function EndgameLab({
                           ? m.severity === 'blunder'
                             ? 'bg-rose-500/20 text-rose-200 border border-rose-500/40'
                             : m.severity === 'good'
-                              ? 'bg-emerald-500/20 text-emerald-200 border border-emerald-500/40'
-                              : 'bg-white/10 text-white'
-                          : 'bg-white/[0.04] text-slate-400'
+                              ? 'bg-[#211e1b] text-[#f2ece4] border border-emerald-500/40'
+                              : 'bg-white/10 text-[#f2ece4]'
+                          : 'bg-white/[0.04] text-[#a39a90]'
                       }`}
                     >
                       <span className="text-[10px] opacity-60">
@@ -1310,7 +1343,7 @@ export function EndgameLab({
             )}
           </div>
 
-          <div className="pt-2 border-t border-white/5 flex flex-wrap gap-2">
+          <div className="pt-2 border-t border-[#2a2622] flex flex-wrap gap-2">
             <button
               type="button"
               onClick={() => {
@@ -1337,9 +1370,9 @@ export function EndgameLab({
         </div>
 
         {/* Key Principles */}
-        <div className="rounded-xl border border-white/10 bg-[#151821] p-4 space-y-2.5">
+        <div className="rounded-lg border border-[#2a2622] bg-[#181614] p-4 space-y-2.5">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-[#a39a90]">
               Key Principles
             </h3>
             {activeEndgame.keyMove && (
@@ -1348,8 +1381,8 @@ export function EndgameLab({
                 onClick={() => setShowKeyMove((v) => !v)}
                 className={`rounded-full border px-2.5 py-0.5 text-[10px] font-semibold transition-colors cursor-pointer ${
                   showKeyMove
-                    ? 'border-emerald-400/50 bg-emerald-500/20 text-emerald-200 font-mono'
-                    : 'border-white/15 bg-white/5 text-slate-300 hover:bg-white/10'
+                    ? 'border-emerald-400/50 bg-[#211e1b] text-[#f2ece4] font-mono'
+                    : 'border-[#3b352f] bg-white/5 text-[#c8bfb4] hover:bg-white/10'
                 }`}
               >
                 {showKeyMove
@@ -1359,18 +1392,19 @@ export function EndgameLab({
             )}
           </div>
           {mirrored && (
-            <div className="rounded-md border border-violet-400/30 bg-violet-500/10 px-2.5 py-1.5 text-[11px] text-violet-200">
+            <div className="rounded-md border border-violet-400/30 bg-[#d96b38]/10 px-2.5 py-1.5 text-[11px] text-[#f2ece4]">
               Board, overlays, and Tablebase are mirrored for your test. Notes below use the original orientation.
             </div>
           )}
-          <p className="text-xs leading-relaxed text-slate-300">{activeEndgame.summary}</p>
-          <ul className="space-y-1.5 text-xs text-slate-300 list-disc pl-4">
+          <p className="text-xs leading-relaxed text-[#c8bfb4]">{activeEndgame.summary}</p>
+          <ul className="space-y-1.5 text-xs text-[#c8bfb4] list-disc pl-4">
             {activeEndgame.keyPrinciples.map((p, idx) => (
               <li key={idx} className="leading-relaxed">
                 {p}
               </li>
             ))}
           </ul>
+        </div>
         </div>
       </aside>
     </div>

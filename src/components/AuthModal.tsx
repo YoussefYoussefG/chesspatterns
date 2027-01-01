@@ -178,9 +178,9 @@ export function AuthModal() {
         if (e.target === e.currentTarget) setAuthModalOpen(false);
       }}
     >
-      <div className="w-full max-w-md rounded-2xl border border-white/10 bg-[#151821] shadow-2xl shadow-black/80 overflow-hidden">
+      <div className="w-full max-w-md rounded-2xl border border-[#2a2622] bg-[#181614] shadow-2xl shadow-black/80 overflow-hidden">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
+        <div className="flex items-center justify-between border-b border-[#2a2622] px-5 py-4">
           <div className="flex items-center gap-2.5">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-sky-500/40 bg-sky-500/15 text-sky-300">
               {firebaseEnabled && user ? (
@@ -190,8 +190,8 @@ export function AuthModal() {
               )}
             </div>
             <div>
-              <h2 className="text-sm font-semibold text-white">Progress &amp; Cloud Sync</h2>
-              <p className="text-[11px] text-slate-400">
+              <h2 className="text-sm font-semibold text-[#f2ece4]">Progress &amp; Cloud Sync</h2>
+              <p className="text-[11px] text-[#a39a90]">
                 {firebaseEnabled
                   ? user
                     ? 'Synced with Firebase Cloud Firestore'
@@ -204,7 +204,7 @@ export function AuthModal() {
             type="button"
             onClick={() => setAuthModalOpen(false)}
             aria-label="Close modal"
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white cursor-pointer"
+            className="rounded-lg p-1.5 text-[#a39a90] hover:bg-white/10 hover:text-[#f2ece4] cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
@@ -213,27 +213,27 @@ export function AuthModal() {
         <div className="p-5 space-y-4">
           {/* Live Stats Strip */}
           <div className="grid grid-cols-3 gap-2 text-center">
-            <div className="rounded-xl border border-white/5 bg-[#0f1115] px-2.5 py-2.5">
+            <div className="rounded-xl border border-[#2a2622] bg-[#11100f] px-2.5 py-2.5">
               <div className="flex items-center justify-center gap-1 text-amber-400">
                 <Flame className="h-3.5 w-3.5" />
                 <span className="font-mono text-sm font-bold">{stats.currentStreak}</span>
               </div>
-              <div className="mt-0.5 text-[10px] uppercase tracking-wider text-slate-500">
+              <div className="mt-0.5 text-[10px] uppercase tracking-wider text-[#766d64]">
                 Streak
               </div>
             </div>
-            <div className="rounded-xl border border-white/5 bg-[#0f1115] px-2.5 py-2.5">
+            <div className="rounded-xl border border-[#2a2622] bg-[#11100f] px-2.5 py-2.5">
               <div className="flex items-center justify-center gap-1 text-emerald-400">
                 <Trophy className="h-3.5 w-3.5" />
                 <span className="font-mono text-sm font-bold">{masteredCount}/44</span>
               </div>
-              <div className="mt-0.5 text-[10px] uppercase tracking-wider text-slate-500">
+              <div className="mt-0.5 text-[10px] uppercase tracking-wider text-[#766d64]">
                 Mastered
               </div>
             </div>
-            <div className="rounded-xl border border-white/5 bg-[#0f1115] px-2.5 py-2.5">
+            <div className="rounded-xl border border-[#2a2622] bg-[#11100f] px-2.5 py-2.5">
               <div className="font-mono text-sm font-bold text-sky-300">{stats.xp}</div>
-              <div className="mt-0.5 text-[10px] uppercase tracking-wider text-slate-500">
+              <div className="mt-0.5 text-[10px] uppercase tracking-wider text-[#766d64]">
                 Total XP
               </div>
             </div>
@@ -256,11 +256,11 @@ export function AuthModal() {
             <div className="space-y-3">
               <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3.5 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-emerald-400/40 bg-emerald-500/20 text-emerald-200">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-emerald-400/40 bg-[#211e1b] text-[#f2ece4]">
                     <UserIcon className="h-4 w-4" />
                   </div>
                   <div className="min-w-0">
-                    <div className="text-xs font-semibold text-white truncate">
+                    <div className="text-xs font-semibold text-[#f2ece4] truncate">
                       {user.isAnonymous ? 'Cloud Guest Session' : user.email ?? 'Signed-In User'}
                     </div>
                     <div className="flex items-center gap-1.5 text-[11px] text-emerald-300 mt-0.5">
@@ -275,7 +275,7 @@ export function AuthModal() {
                   type="button"
                   onClick={handleSignOut}
                   disabled={busy !== null}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-white/10 disabled:opacity-50 cursor-pointer"
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[#3b352f] bg-white/5 px-2.5 py-1.5 text-xs font-medium text-[#e5ddd2] hover:bg-white/10 disabled:opacity-50 cursor-pointer"
                 >
                   {busy === 'signout' ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -287,8 +287,8 @@ export function AuthModal() {
               </div>
 
               {user.isAnonymous && (
-                <div className="space-y-2.5 rounded-xl border border-white/10 bg-[#0f1115] p-3.5">
-                  <p className="text-[11px] text-slate-300 leading-relaxed">
+                <div className="space-y-2.5 rounded-xl border border-[#2a2622] bg-[#11100f] p-3.5">
+                  <p className="text-[11px] text-[#c8bfb4] leading-relaxed">
                     Link an email or Google account to keep this guest progress permanently across
                     all your devices:
                   </p>
@@ -296,7 +296,7 @@ export function AuthModal() {
                     type="button"
                     onClick={handleGoogle}
                     disabled={busy !== null}
-                    className="w-full flex items-center justify-center gap-2 rounded-lg border border-white/15 bg-white/10 px-3 py-2 text-xs font-semibold text-white hover:bg-white/15 disabled:opacity-50 cursor-pointer"
+                    className="w-full flex items-center justify-center gap-2 rounded-lg border border-[#3b352f] bg-white/10 px-3 py-2 text-xs font-semibold text-[#f2ece4] hover:bg-white/15 disabled:opacity-50 cursor-pointer"
                   >
                     {busy === 'google' ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -314,7 +314,7 @@ export function AuthModal() {
                 type="button"
                 onClick={handleGoogle}
                 disabled={busy !== null}
-                className="w-full flex items-center justify-center gap-2 rounded-xl border border-white/15 bg-white text-slate-900 px-4 py-2.5 text-xs font-semibold hover:bg-slate-100 disabled:opacity-60 transition-colors cursor-pointer"
+                className="w-full flex items-center justify-center gap-2 rounded-xl border border-[#3b352f] bg-white text-slate-900 px-4 py-2.5 text-xs font-semibold hover:bg-slate-100 disabled:opacity-60 transition-colors cursor-pointer"
               >
                 {busy === 'google' ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -356,21 +356,21 @@ export function AuthModal() {
               </button>
 
               <div className="relative flex items-center py-1">
-                <div className="flex-grow border-t border-white/10" />
-                <span className="mx-3 shrink-0 text-[10px] uppercase tracking-wider text-slate-500">
+                <div className="flex-grow border-t border-[#2a2622]" />
+                <span className="mx-3 shrink-0 text-[10px] uppercase tracking-wider text-[#766d64]">
                   or email
                 </span>
-                <div className="flex-grow border-t border-white/10" />
+                <div className="flex-grow border-t border-[#2a2622]" />
               </div>
 
-              <div className="inline-flex w-full rounded-lg border border-white/10 bg-[#0f1115] p-0.5">
+              <div className="inline-flex w-full rounded-lg border border-[#2a2622] bg-[#11100f] p-0.5">
                 <button
                   type="button"
                   onClick={() => setMode('signin')}
                   className={`flex-1 rounded-md py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
                     mode === 'signin'
-                      ? 'bg-white/10 text-white'
-                      : 'text-slate-400 hover:text-slate-200'
+                      ? 'bg-white/10 text-[#f2ece4]'
+                      : 'text-[#a39a90] hover:text-[#e5ddd2]'
                   }`}
                 >
                   Sign In
@@ -380,8 +380,8 @@ export function AuthModal() {
                   onClick={() => setMode('signup')}
                   className={`flex-1 rounded-md py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
                     mode === 'signup'
-                      ? 'bg-white/10 text-white'
-                      : 'text-slate-400 hover:text-slate-200'
+                      ? 'bg-white/10 text-[#f2ece4]'
+                      : 'text-[#a39a90] hover:text-[#e5ddd2]'
                   }`}
                 >
                   Create Account
@@ -395,7 +395,7 @@ export function AuthModal() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@example.com"
-                  className="w-full rounded-lg border border-white/10 bg-[#0f1115] px-3 py-2 text-xs text-white placeholder:text-slate-500 focus:border-sky-500/60 focus:outline-none"
+                  className="w-full rounded-lg border border-[#2a2622] bg-[#11100f] px-3 py-2 text-xs text-[#f2ece4] placeholder:text-[#766d64] focus:border-sky-500/60 focus:outline-none"
                 />
                 <input
                   type="password"
@@ -404,7 +404,7 @@ export function AuthModal() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Password (min. 6 characters)"
-                  className="w-full rounded-lg border border-white/10 bg-[#0f1115] px-3 py-2 text-xs text-white placeholder:text-slate-500 focus:border-sky-500/60 focus:outline-none"
+                  className="w-full rounded-lg border border-[#2a2622] bg-[#11100f] px-3 py-2 text-xs text-[#f2ece4] placeholder:text-[#766d64] focus:border-sky-500/60 focus:outline-none"
                 />
                 <button
                   type="submit"
@@ -430,7 +430,7 @@ export function AuthModal() {
                   type="button"
                   onClick={handleGoogleRedirect}
                   disabled={busy !== null}
-                  className="w-full rounded-md border border-white/20 bg-white/10 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-white/20 disabled:opacity-60 transition-colors cursor-pointer"
+                  className="w-full rounded-md border border-[#3b352f] bg-white/10 px-3 py-1.5 text-[11px] font-semibold text-[#f2ece4] hover:bg-white/20 disabled:opacity-60 transition-colors cursor-pointer"
                 >
                   Use Full-Page Google Sign-In (No Popup)
                 </button>
@@ -438,7 +438,7 @@ export function AuthModal() {
             </div>
           )}
 
-          <p className="text-[10px] leading-relaxed text-slate-500 text-center">
+          <p className="text-[10px] leading-relaxed text-[#766d64] text-center">
             Only anonymous spaced-repetition progress &amp; streak counters are stored in
             Firestore. Zero email addresses or personal info are written to database documents.
           </p>

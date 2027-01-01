@@ -208,15 +208,15 @@ export const ChessBoard = React.memo(function ChessBoard({
 
   return (
     <div
-      className={`cg-host box-border touch-none select-none relative aspect-square w-full rounded-xl overflow-hidden border border-white/10 bg-[#151821] shadow-2xl shadow-black/60 ${
+      className={`cg-host box-border touch-none select-none relative aspect-square w-full rounded-lg overflow-hidden border border-[#2a2622] bg-[#181614] shadow-xl shadow-black/50 ${
         className || 'max-w-[504px]'
       }`}
     >
       <div ref={containerRef} className="w-full h-full" />
       {skeletonMode && (
-        <div className="pointer-events-none absolute top-2.5 right-2.5 z-30 flex items-center gap-1.5 rounded-full border border-emerald-400/40 bg-[#0f1115]/85 px-2.5 py-1 text-[11px] font-semibold tracking-wider text-emerald-300 backdrop-blur-sm">
-          <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-          SKELETON MODE
+        <div className="pointer-events-none absolute top-2.5 right-2.5 z-30 flex items-center gap-1.5 rounded-md border border-[#3b352f] bg-[#11100f]/90 px-2 py-0.5 text-[10px] font-mono font-medium tracking-wider text-[#d5baa3] backdrop-blur-sm">
+          <span className="h-1.5 w-1.5 rounded-full bg-[#d96b38]" />
+          SKELETON
         </div>
       )}
     </div>
