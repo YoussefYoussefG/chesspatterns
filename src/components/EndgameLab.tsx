@@ -50,6 +50,7 @@ import {
 import type {
   BoardArrow,
   BoardOrientation,
+  CustomEndgamePayload,
   EndgamePosition,
   PieceColor,
   SquareHighlight,
@@ -102,12 +103,16 @@ interface EndgameLabProps {
   initialSlug?: string;
   onSelectSlug?: (slug: string) => void;
   onStartDrill?: (module: 'pawns' | 'endgames', slug: string) => void;
+  customEndgame?: CustomEndgamePayload | null;
+  onClearCustomEndgame?: () => void;
 }
 
 export function EndgameLab({
   initialSlug,
   onSelectSlug,
   onStartDrill,
+  customEndgame = null,
+  onClearCustomEndgame,
 }: EndgameLabProps = {}) {
   const {
     endgameMasteredCount,
@@ -134,20 +139,25 @@ export function EndgameLab({
     [selectedId]
   );
 
+  const baseUserColor: PieceColor = customEndgame
+    ? customEndgame.userColor
+    : activeEndgame.userColor;
+  const baseFen = customEndgame ? customEndgame.fen : activeEndgame.fen;
+
   const activeUserColor: PieceColor = useMemo(() => {
-    if (!mirrored) return activeEndgame.userColor;
-    return activeEndgame.userColor === 'w' ? 'b' : 'w';
-  }, [activeEndgame.userColor, mirrored]);
+    if (!mirrored) return baseUserColor;
+    return baseUserColor === 'w' ? 'b' : 'w';
+  }, [baseUserColor, mirrored]);
 
   const startFen = useMemo(
-    () => (mirrored ? mirrorFen(activeEndgame.fen) : activeEndgame.fen),
-    [activeEndgame.fen, mirrored]
+    () => (mirrored ? mirrorFen(baseFen) : baseFen),
+    [baseFen, mirrored]
   );
 
-  const activeOverlays = useMemo(
-    () => (mirrored ? mirrorOverlays(activeEndgame.overlays) : activeEndgame.overlays),
-    [activeEndgame.overlays, mirrored]
-  );
+  const activeOverlays = useMemo(() => {
+    if (customEndgame) return [];
+    return mirrored ? mirrorOverlays(activeEndgame.overlays) : activeEndgame.overlays;
+  }, [activeEndgame.overlays, customEndgame, mirrored]);
 
   const [frames, setFrames] = useState<EndgameFrame[]>(() => [
     { fen: initialEndgame.fen, feedback: null },
@@ -285,15 +295,15 @@ export function EndgameLab({
     }, 150);
   }, []);
 
-  // Reset board whenever selected endgame or mirror mode changes
+  // Reset board whenever selected endgame, customEndgame, or mirror mode changes
   useEffect(() => {
     cancelPendingAsync();
-    const initialFen = mirrored ? mirrorFen(activeEndgame.fen) : activeEndgame.fen;
+    const initialFen = mirrored ? mirrorFen(baseFen) : baseFen;
     const initialColor = mirrored
-      ? activeEndgame.userColor === 'w'
+      ? baseUserColor === 'w'
         ? 'b'
         : 'w'
-      : activeEndgame.userColor;
+      : baseUserColor;
 
     setFrames([{ fen: initialFen, feedback: null }]);
     setCursor(0);
@@ -303,13 +313,13 @@ export function EndgameLab({
     setUsedHintThisRun(false);
     setHadBlunderThisRun(false);
     autoLoggedRef.current = false;
-    setEnabledOverlays(makeDefaultEnabledMap(activeEndgame));
+    setEnabledOverlays(customEndgame ? {} : makeDefaultEnabledMap(activeEndgame));
     void loadPositionTablebase(initialFen);
 
     return () => {
       cancelPendingAsync();
     };
-  }, [activeEndgame, mirrored, cancelPendingAsync, loadPositionTablebase]);
+  }, [activeEndgame, baseFen, baseUserColor, customEndgame, mirrored, cancelPendingAsync, loadPositionTablebase]);
 
   const jumpToFrame = useCallback(
     (targetIdx: number) => {
@@ -406,11 +416,12 @@ export function EndgameLab({
 
   const handleSelectEndgame = useCallback(
     (endgame: EndgamePosition) => {
+      onClearCustomEndgame?.();
       setMirrored(false);
       setSelectedId(endgame.id);
       onSelectSlug?.(endgame.id);
     },
-    [onSelectSlug]
+    [onClearCustomEndgame, onSelectSlug]
   );
 
   const handleCopyShareLink = useCallback(async () => {
@@ -514,7 +525,7 @@ export function EndgameLab({
           )
         );
         setTbEval(null);
-        if (!autoLoggedRef.current) {
+        if (!autoLoggedRef.current && !customEndgame) {
           autoLoggedRef.current = true;
           const achievedExpected =
             activeEndgame.expectedOutcome === 'win'
@@ -531,7 +542,7 @@ export function EndgameLab({
 
       if (countPieces(fenAfterUser) > 7) {
         setTbEval(null);
-        if (!autoLoggedRef.current) {
+        if (!autoLoggedRef.current && !customEndgame) {
           autoLoggedRef.current = true;
           const achievedExpected =
             activeEndgame.expectedOutcome === 'win'
@@ -656,6 +667,7 @@ export function EndgameLab({
       tbEval,
       activeEndgame.expectedOutcome,
       activeEndgame.id,
+      customEndgame,
       recordAttempt,
       hadBlunderThisRun,
       usedHintThisRun,
@@ -689,9 +701,11 @@ export function EndgameLab({
   const currentWDL: NormalizedWDL | null = tbEval
     ? normalizeCategory(tbEval.category)
     : null;
-  const userGoalLabel = `${activeUserColor === 'w' ? 'White' : 'Black'} to ${
-    activeEndgame.expectedOutcome === 'win' ? 'Win' : 'Draw'
-  }`;
+  const userGoalLabel = customEndgame
+    ? `${activeUserColor === 'w' ? 'White' : 'Black'} to Play`
+    : `${activeUserColor === 'w' ? 'White' : 'Black'} to ${
+        activeEndgame.expectedOutcome === 'win' ? 'Win' : 'Draw'
+      }`;
 
   const canMoveNow =
     !engineThinking &&
@@ -730,7 +744,7 @@ export function EndgameLab({
               </div>
               <div className="space-y-1">
                 {items.map((item) => {
-                  const active = item.id === activeEndgame.id;
+                  const active = !customEndgame && item.id === activeEndgame.id;
                   const tier = getItemMastery('endgames', item.id);
                   const prog = getItemProgress('endgames', item.id);
                   const due = isItemDue(prog);
@@ -791,21 +805,32 @@ export function EndgameLab({
         <div className="w-full max-w-[540px] min-h-[68px] flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#151821] px-3.5 py-2.5">
           <div className="min-w-0 flex-1">
             <h1 className="text-base font-semibold text-white truncate">
-              {activeEndgame.name}
+              {customEndgame ? customEndgame.title : activeEndgame.name}
             </h1>
             <div className="mt-0.5 h-[20px] flex items-center gap-2 min-w-0 overflow-hidden">
               <span className="text-xs text-slate-400 truncate">
-                {activeEndgame.category}
+                {customEndgame ? customEndgame.subtitle : activeEndgame.category}
               </span>
               <span
                 className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                  activeEndgame.expectedOutcome === 'win'
-                    ? 'bg-emerald-500/15 text-emerald-300'
-                    : 'bg-sky-500/15 text-sky-300'
+                  customEndgame
+                    ? 'bg-amber-500/15 text-amber-300'
+                    : activeEndgame.expectedOutcome === 'win'
+                      ? 'bg-emerald-500/15 text-emerald-300'
+                      : 'bg-sky-500/15 text-sky-300'
                 }`}
               >
                 {userGoalLabel}
               </span>
+              {customEndgame && (
+                <button
+                  type="button"
+                  onClick={() => onClearCustomEndgame?.()}
+                  className="shrink-0 rounded-full border border-white/15 bg-white/5 px-1.5 py-0.5 text-[10px] font-semibold text-slate-300 hover:bg-white/10 hover:text-white cursor-pointer"
+                >
+                  Library
+                </button>
+              )}
               {mirrored && (
                 <span className="shrink-0 rounded-full border border-violet-400/40 bg-violet-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-violet-200">
                   Mirrored
@@ -1068,7 +1093,37 @@ export function EndgameLab({
 
       {/* RIGHT PANEL: Visual Overlays, Tablebase Status & Move Log, Principles */}
       <aside className="min-w-0 space-y-4">
-        {/* Visual Overlays */}
+        {customEndgame ? (
+          <div className="rounded-xl border border-amber-500/30 bg-[#151821] p-4 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-xs font-semibold uppercase tracking-wider text-amber-300">
+                From Chess.com Game
+              </div>
+              <button
+                type="button"
+                onClick={() => onClearCustomEndgame?.()}
+                className="rounded-md border border-white/10 bg-white/5 px-2 py-1 text-[11px] font-medium text-slate-300 hover:bg-white/10 hover:text-white cursor-pointer"
+              >
+                Return to Library
+              </button>
+            </div>
+            <p className="text-xs text-slate-300 leading-relaxed">
+              {customEndgame.subtitle}. Play every move against the live 7-piece Lichess
+              Tablebase or click <span className="text-violet-200 font-medium">Flip Colors</span> to
+              test the reversed side.
+            </p>
+            {customEndgame.gameUrl && (
+              <a
+                href={customEndgame.gameUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 text-[11px] font-medium text-sky-300 hover:text-sky-200"
+              >
+                Open original game on Chess.com ↗
+              </a>
+            )}
+          </div>
+        ) : (
         <div className="rounded-xl border border-white/10 bg-[#151821] p-4">
           <div className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
             <Layers className="h-3.5 w-3.5 text-emerald-400" />
@@ -1118,6 +1173,7 @@ export function EndgameLab({
             })}
           </div>
         </div>
+        )}
 
         {/* Tablebase Status & Move Log */}
         <div className="rounded-xl border border-white/10 bg-[#151821] p-4 space-y-3">

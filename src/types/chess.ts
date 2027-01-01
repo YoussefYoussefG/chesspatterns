@@ -101,3 +101,32 @@ export interface EndgamePosition {
   keyPrinciples: string[];
   overlays: EndgameOverlayLayer[];
 }
+
+export interface GmModelGame {
+  id: string;
+  structureId: string;
+  white: string;
+  whiteRating: number;
+  black: string;
+  blackRating: number;
+  result: '1-0' | '0-1' | '1/2-1/2';
+  date: string; // YYYY-MM-DD
+  eco: string;
+  openingName: string;
+  timeClass: 'blitz' | 'rapid' | 'bullet' | 'daily';
+  chessComUrl: string;
+  confidence: number;
+  reversed: boolean;
+  structurePly: number; // 1-based ply index where structure appears
+  structureFen: string;
+  moves: string[]; // Clean SAN moves from standard start
+  accuracies?: { white: number; black: number };
+}
+
+export interface CustomEndgamePayload {
+  fen: string;
+  userColor: PieceColor;
+  title: string;
+  subtitle: string;
+  gameUrl?: string;
+}

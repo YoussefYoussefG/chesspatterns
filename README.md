@@ -10,9 +10,14 @@ An interactive, zero-backend chess learning web application built with **Next.js
 
 - **Pawn Skeleton Explorer (15 Structures across 5 Categories)**
   - Interactive **Skeleton Mode** strips non-pawn pieces so you can study pure pawn chains and **push/capture any White or Black pawn** directly.
+  - **MCP-Curated Grandmaster Model Games (`src/data/gmGames.ts`):** All 15 pawn structures ship with a real, verified Grandmaster game (Hikaru, Magnus Carlsen, Firouzja, etc.) curated from Chess.com via the `chess` MCP server (`pab1it0/chess-mcp`) with 93%–100% match confidence. Click **Replay GM Game on Board** to jump straight to the structure move and step through the game with `←` / `→`.
   - **Free Try** (move either side consecutively) and **Turns** modes with live move-trail chips, keyboard **`←` / `→` / `Home` / `End`** stepping, and `|< < > >|` controls.
   - Toggleable **Pawn Breaks** arrows, **Outposts** highlights, **Key Plans**, and opening tags (`keyOpenings`).
   - **Color-Invariant FEN Structure Detector** strips pieces, weights center files (`c–f`) 3× higher than wings, and checks both normal and reversed-color skeletons (`"Reversed IQP"`, `"Reversed Carlsbad"`, etc.).
+- **Chess.com Game Scanner (`/scanner`)**
+  - Client-side live analyzer for any public Chess.com account (with 1-click featured GM buttons, two-tier caching, and HTTP `429` cooldown safety).
+  - Computes **Pawn Structure DNA** (W/D/L bars, win/score %, strongest formation, and biggest leak with 1-click **Study in Explorer** / **Drill Now**).
+  - Automatically extracts critical `≤ 7`-piece endgames from real games and launches them directly into **Endgame Mastery Lab** against the live Lichess Tablebase.
 - **Endgame Mastery Lab (29 Theoretical Endgames across 8 Workbook Chapters)**
   - Live **Lichess Syzygy Tablebase** play for positions with `≤ 7` pieces, giving instant WDL feedback (e.g., *"Blunder: Turned a Win into a Draw!"*), automatic optimal defensive replies, DTZ/DTM readouts, and **Hint** arrows.
   - **Flip Colors / Test Understanding** mirrors ranks (`1↔8`), swaps piece colors, flips active side (`w↔b`), and mirrors every visual overlay coordinate.

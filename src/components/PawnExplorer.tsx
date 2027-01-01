@@ -12,22 +12,26 @@ import {
   ChevronsLeft,
   ChevronsRight,
   Copy,
+  ExternalLink,
   Eye,
   EyeOff,
   FlipVertical2,
   Layers,
   Link2,
   Move,
+  Play,
   RotateCcw,
   ScanSearch,
   Sparkles,
   Target,
+  Trophy,
   X,
   Zap,
 } from 'lucide-react';
 import { ChessBoard } from '@/components/ChessBoard';
 import { EvalBar } from '@/components/EvalBar';
 import { useTraining } from '@/context/TrainingContext';
+import { GM_MODEL_GAMES } from '@/data/gmGames';
 import { isItemDue } from '@/lib/spacedRepetition';
 import { EXAMPLE_DETECTOR_FENS, PAWN_STRUCTURES } from '@/data/pawnStructures';
 import {
@@ -106,6 +110,7 @@ export function PawnExplorer({
   const [tryMode, setTryMode] = useState<'free' | 'turns'>('free');
   const [copied, setCopied] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
+  const [gmReplayActive, setGmReplayActive] = useState(false);
 
   // Stockfish Evaluation Bar toggle (persisted)
   const [showEvalBar, setShowEvalBar] = useState(true);
@@ -143,6 +148,8 @@ export function PawnExplorer({
     () => PAWN_STRUCTURES.find((s) => s.id === selectedId) ?? PAWN_STRUCTURES[0],
     [selectedId]
   );
+
+  const modelGame = GM_MODEL_GAMES[activeStructure.id] ?? null;
 
   const activeFrame = frames[cursor] ?? frames[0];
   const currentFen = activeFrame.fen;
@@ -234,6 +241,7 @@ export function PawnExplorer({
       setCursor(0);
       setCustomLabel(null);
       setIsCustomPawnOnly(false);
+      setGmReplayActive(false);
       onSelectSlug?.(structure.id);
     },
     [onSelectSlug]
@@ -250,7 +258,47 @@ export function PawnExplorer({
     setCursor(0);
     setCustomLabel(null);
     setIsCustomPawnOnly(false);
+    setGmReplayActive(false);
   }, [activeStructure.fen]);
+
+  const handleToggleGmReplay = useCallback(() => {
+    if (gmReplayActive) {
+      handleReset();
+      return;
+    }
+    if (!modelGame) return;
+    const c = new Chess();
+    const gmFrames: ExplorerFrame[] = [
+      {
+        fen: c.fen(),
+        skeletonFen: toPawnSkeletonFen(c.fen()),
+        inSkeleton: false,
+      },
+    ];
+    for (const san of modelGame.moves) {
+      try {
+        const m = c.move(san);
+        if (!m) break;
+        const nextFen = c.fen();
+        gmFrames.push({
+          fen: nextFen,
+          skeletonFen: toPawnSkeletonFen(nextFen),
+          lastMove: [m.from as Key, m.to as Key],
+          san: m.san,
+          inSkeleton: false,
+        });
+      } catch {
+        break;
+      }
+    }
+    const targetCursor = Math.min(modelGame.structurePly, gmFrames.length - 1);
+    setFrames(gmFrames);
+    setCursor(targetCursor);
+    setIsCustomPawnOnly(false);
+    setSkeletonMode(false);
+    setGmReplayActive(true);
+    setCustomLabel(`GM Game · Move ${Math.ceil(targetCursor / 2)}`);
+  }, [gmReplayActive, handleReset, modelGame]);
 
   const handleToggleSkeletonMode = useCallback(() => {
     setSkeletonMode((prev) => !prev);
@@ -698,6 +746,18 @@ export function PawnExplorer({
               <RotateCcw className="h-3.5 w-3.5" />
               Reset
             </button>
+            {gmReplayActive && modelGame && (
+              <button
+                type="button"
+                onClick={() =>
+                  setCursor(Math.min(modelGame.structurePly, frames.length - 1))
+                }
+                className="inline-flex items-center gap-1.5 rounded-lg border border-violet-400/40 bg-violet-500/15 px-2.5 py-1.5 text-xs font-semibold text-violet-200 hover:bg-violet-500/25 transition-colors cursor-pointer"
+              >
+                <Target className="h-3.5 w-3.5" />
+                Structure (M{Math.ceil(modelGame.structurePly / 2)})
+              </button>
+            )}
             <button
               type="button"
               onClick={handleCopyFen}
@@ -812,6 +872,84 @@ export function PawnExplorer({
             )}
           </div>
         </div>
+
+        {/* MCP-Curated Grandmaster Model Game */}
+        {modelGame && (
+          <div className="rounded-xl border border-violet-500/30 bg-[#151821] p-4 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-violet-300">
+                <Trophy className="h-3.5 w-3.5 text-violet-400" />
+                Grandmaster Model Game
+              </div>
+              <span className="rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-300">
+                {modelGame.confidence}% match
+              </span>
+            </div>
+
+            <div className="rounded-lg border border-white/5 bg-[#0f1115] p-3 space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="text-xs font-semibold text-white truncate">
+                  {modelGame.white}{' '}
+                  <span className="font-mono font-normal text-slate-400">
+                    ({modelGame.whiteRating})
+                  </span>
+                  <span className="text-slate-500 mx-1">vs</span>
+                  {modelGame.black}{' '}
+                  <span className="font-mono font-normal text-slate-400">
+                    ({modelGame.blackRating})
+                  </span>
+                </div>
+                <span className="shrink-0 rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-200">
+                  {modelGame.result}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-400">
+                <span>{modelGame.date}</span>
+                <span>·</span>
+                <span className="font-mono text-slate-300">{modelGame.eco}</span>
+                <span className="capitalize">{modelGame.timeClass}</span>
+                <span>·</span>
+                <span className="text-violet-300">
+                  Move {Math.ceil(modelGame.structurePly / 2)}
+                </span>
+              </div>
+              <div className="text-[11px] text-slate-300 truncate">{modelGame.openingName}</div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleToggleGmReplay}
+                className={`flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                  gmReplayActive
+                    ? 'border-white/15 bg-white/10 text-white hover:bg-white/15'
+                    : 'border-violet-400/50 bg-violet-500/20 text-violet-200 hover:bg-violet-500/30'
+                }`}
+              >
+                {gmReplayActive ? (
+                  <>
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    Back to Canonical Structure
+                  </>
+                ) : (
+                  <>
+                    <Play className="h-3.5 w-3.5" />
+                    Replay GM Game on Board
+                  </>
+                )}
+              </button>
+              <a
+                href={modelGame.chessComUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                title="View on Chess.com"
+                className="inline-flex items-center justify-center rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-xs text-slate-300 hover:text-white hover:border-white/25 transition-colors"
+              >
+                <ExternalLink className="h-3.5 w-3.5" />
+              </a>
+            </div>
+          </div>
+        )}
 
         {/* FEN Structure Detector */}
         <div className="rounded-xl border border-white/10 bg-[#151821] p-4">

@@ -1,4 +1,4 @@
-export type ActiveModule = 'pawns' | 'endgames' | 'drills';
+export type ActiveModule = 'pawns' | 'endgames' | 'drills' | 'scanner';
 
 export type TrainingModule = 'pawns' | 'endgames';
 

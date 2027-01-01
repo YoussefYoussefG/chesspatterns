@@ -1,5 +1,6 @@
 import { Chess, validateFen } from 'chess.js';
 import { EXAMPLE_DETECTOR_FENS, PAWN_STRUCTURES } from '../src/data/pawnStructures';
+import { GM_MODEL_GAMES, GM_MODEL_GAMES_LIST } from '../src/data/gmGames';
 import { ENDGAMES } from '../src/data/endgames';
 import { mirrorFen, mirrorOverlays, mirrorSquare, toPawnSkeletonFen } from '../src/lib/fenUtils';
 import { detectPawnStructure } from '../src/lib/pawnDetector';
@@ -269,13 +270,57 @@ console.log('  OK  updateDailyStreak (consecutive day streak + XP)');
 console.log('  OK  buildSmartDrillQueue (44 items, due pinned first)');
 console.log('  OK  mergeProgressMaps (local-first cloud merge)');
 
+// 5. Audit MCP-Curated GM Model Games
+console.log(`\nChecking ${GM_MODEL_GAMES_LIST.length} GM model games...`);
+for (const s of PAWN_STRUCTURES) {
+  const gm = GM_MODEL_GAMES[s.id];
+  assert(Boolean(gm), `[gm:${s.id}] Missing GM model game`);
+  if (!gm) continue;
+  const replay = new Chess();
+  let ok = true;
+  let fenAtPly = '';
+  for (let i = 0; i < gm.moves.length; i += 1) {
+    try {
+      const m = replay.move(gm.moves[i]);
+      if (!m) {
+        ok = false;
+        break;
+      }
+      if (i + 1 === gm.structurePly) {
+        fenAtPly = replay.fen();
+      }
+    } catch {
+      ok = false;
+      break;
+    }
+  }
+  assert(ok, `[gm:${s.id}] Illegal move while replaying ${gm.chessComUrl}`);
+  assert(
+    gm.structurePly >= 1 && gm.structurePly <= gm.moves.length,
+    `[gm:${s.id}] Invalid structurePly=${gm.structurePly} for ${gm.moves.length} moves`
+  );
+  assert(
+    fenAtPly === gm.structureFen,
+    `[gm:${s.id}] structureFen mismatch at ply ${gm.structurePly}`
+  );
+  const det = detectPawnStructure(gm.structureFen);
+  const matched = det.allMatches.find((m) => m.structure.id === s.id);
+  assert(
+    det.valid && Boolean(matched) && (matched?.confidence ?? 0) >= 75,
+    `[gm:${s.id}] Expected match >= 75% (got ${matched?.confidence ?? 0}%)`
+  );
+  console.log(
+    `  OK  ${s.id.padEnd(20)} | ${String(gm.confidence).padStart(3)}% | ${gm.moves.length} plies | ${gm.white} vs ${gm.black} (${gm.date})`
+  );
+}
+
 console.log('');
 if (failures > 0) {
   console.error(`AUDIT FAILED with ${failures} error(s).`);
   process.exit(1);
 }
 console.log(
-  `AUDIT PASSED: All ${PAWN_STRUCTURES.length} pawn structures, ${EXAMPLE_DETECTOR_FENS.length} examples, and ${ENDGAMES.length} endgames passed!`
+  `AUDIT PASSED: All ${PAWN_STRUCTURES.length} pawn structures, ${GM_MODEL_GAMES_LIST.length} GM model games, ${EXAMPLE_DETECTOR_FENS.length} examples, and ${ENDGAMES.length} endgames passed!`
 );
 }
 

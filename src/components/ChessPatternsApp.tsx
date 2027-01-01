@@ -1,14 +1,16 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { Bug, Cloud, Crown, Flame, Grid2x2, Trophy, Zap } from 'lucide-react';
+import { Bug, Cloud, Crown, Flame, Grid2x2, Radar, Trophy, Zap } from 'lucide-react';
 import { AuthModal } from '@/components/AuthModal';
 import { EndgameLab } from '@/components/EndgameLab';
+import { GameScanner } from '@/components/GameScanner';
 import { PawnExplorer } from '@/components/PawnExplorer';
 import { TrainingArena } from '@/components/TrainingArena';
 import { useTraining } from '@/context/TrainingContext';
 import { ENDGAMES } from '@/data/endgames';
 import { PAWN_STRUCTURES } from '@/data/pawnStructures';
+import type { CustomEndgamePayload } from '@/types/chess';
 import type { ActiveModule, TrainingModule } from '@/types/training';
 
 interface ChessPatternsAppProps {
@@ -40,15 +42,18 @@ export function ChessPatternsApp({
   const [drillFocus, setDrillFocus] = useState<{ module: TrainingModule; slug: string } | null>(
     null
   );
+  const [customEndgame, setCustomEndgame] = useState<CustomEndgamePayload | null>(null);
 
   const syncUrl = useCallback((module: ActiveModule, slug?: string) => {
     if (typeof window === 'undefined') return;
     const nextPath =
       module === 'drills'
         ? '/drills'
-        : module === 'pawns'
-          ? `/structures/${slug}`
-          : `/endgames/${slug}`;
+        : module === 'scanner'
+          ? '/scanner'
+          : module === 'pawns'
+            ? `/structures/${slug}`
+            : `/endgames/${slug}`;
     if (window.location.pathname !== nextPath) {
       window.history.replaceState(null, '', nextPath);
     }
@@ -58,6 +63,10 @@ export function ChessPatternsApp({
     if (typeof document === 'undefined') return;
     if (activeModule === 'drills') {
       document.title = 'Daily Drills — Spaced-Repetition Training Arena | ChessPatterns';
+      return;
+    }
+    if (activeModule === 'scanner') {
+      document.title = 'Chess.com Game Scanner — Pawn Structure DNA | ChessPatterns';
       return;
     }
     const slug = activeModule === 'pawns' ? activeStructureSlug : activeEndgameSlug;
@@ -121,18 +130,33 @@ export function ChessPatternsApp({
     [syncUrl]
   );
 
+  const handlePracticeEndgame = useCallback(
+    (payload: CustomEndgamePayload) => {
+      setCustomEndgame(payload);
+      setActiveModule('endgames');
+      syncUrl('endgames', activeEndgameSlug);
+    },
+    [activeEndgameSlug, syncUrl]
+  );
+
   const currentSlug =
     activeModule === 'pawns'
       ? activeStructureSlug
       : activeModule === 'endgames'
-        ? activeEndgameSlug
-        : 'daily-drills';
+        ? customEndgame
+          ? 'custom-chesscom-endgame'
+          : activeEndgameSlug
+        : activeModule === 'scanner'
+          ? 'game-scanner'
+          : 'daily-drills';
   const currentPath =
     activeModule === 'pawns'
       ? `/structures/${currentSlug}`
       : activeModule === 'endgames'
-        ? `/endgames/${currentSlug}`
-        : '/drills';
+        ? `/endgames/${activeEndgameSlug}`
+        : activeModule === 'scanner'
+          ? '/scanner'
+          : '/drills';
   const reportIssueUrl = `https://github.com/YoussefYoussefG/chesspatterns/issues/new?title=${encodeURIComponent(
     `[Chess/UI Error] ${activeModule}: ${currentSlug}`
   )}&body=${encodeURIComponent(
@@ -180,7 +204,7 @@ export function ChessPatternsApp({
                   : 'text-slate-400 hover:text-slate-200 border border-transparent'
               }`}
             >
-              <Grid2x2 className="h-3.5 w-3.5 shrink-0" />
+              <Grid2x2 className="hidden sm:inline-block h-3.5 w-3.5 shrink-0" />
               <span className="md:hidden">Pawns</span>
               <span className="hidden md:inline">Pawn Skeletons</span>
             </button>
@@ -193,9 +217,22 @@ export function ChessPatternsApp({
                   : 'text-slate-400 hover:text-slate-200 border border-transparent'
               }`}
             >
-              <Trophy className="h-3.5 w-3.5 shrink-0" />
+              <Trophy className="hidden sm:inline-block h-3.5 w-3.5 shrink-0" />
               <span className="md:hidden">Endgames</span>
               <span className="hidden md:inline">Endgame Lab</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSelectModule('scanner')}
+              className={`inline-flex items-center gap-1 sm:gap-1.5 rounded-md px-2 sm:px-2.5 md:px-3 py-1.5 text-[11px] sm:text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                activeModule === 'scanner'
+                  ? 'bg-violet-500/20 text-violet-200 shadow-sm border border-violet-500/40'
+                  : 'text-slate-400 hover:text-slate-200 border border-transparent'
+              }`}
+            >
+              <Radar className="hidden sm:inline-block h-3.5 w-3.5 shrink-0" />
+              <span className="md:hidden">Scan</span>
+              <span className="hidden md:inline">Game Scanner</span>
             </button>
             <button
               type="button"
@@ -206,11 +243,11 @@ export function ChessPatternsApp({
                   : 'text-slate-400 hover:text-slate-200 border border-transparent'
               }`}
             >
-              <Zap className="h-3.5 w-3.5 shrink-0" />
+              <Zap className="hidden sm:inline-block h-3.5 w-3.5 shrink-0" />
               <span className="md:hidden">Drills</span>
               <span className="hidden md:inline">Daily Drills</span>
               {dueCount > 0 && (
-                <span className="rounded-full bg-amber-500/30 px-1.5 py-0.2 text-[10px] font-mono font-bold text-amber-200">
+                <span className="hidden sm:inline rounded-full bg-amber-500/30 px-1.5 py-0.2 text-[10px] font-mono font-bold text-amber-200">
                   {dueCount}
                 </span>
               )}
@@ -258,6 +295,14 @@ export function ChessPatternsApp({
             initialSlug={activeEndgameSlug}
             onSelectSlug={handleSelectEndgameSlug}
             onStartDrill={handleStartDrill}
+            customEndgame={customEndgame}
+            onClearCustomEndgame={() => setCustomEndgame(null)}
+          />
+        ) : activeModule === 'scanner' ? (
+          <GameScanner
+            onOpenStructure={(slug) => handleOpenStudyItem('pawns', slug)}
+            onStartDrill={handleStartDrill}
+            onPracticeEndgame={handlePracticeEndgame}
           />
         ) : (
           <TrainingArena
@@ -273,8 +318,9 @@ export function ChessPatternsApp({
         <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-2 px-3 sm:px-6 py-3 text-[11px] text-slate-500">
           <span>
             ChessPatterns · Powered by <span className="text-slate-400">chess.js</span>,{' '}
-            <span className="text-slate-400">Chessground</span> &amp;{' '}
-            <span className="text-slate-400">Lichess Tablebase</span>
+            <span className="text-slate-400">Chessground</span>,{' '}
+            <span className="text-slate-400">Lichess Tablebase</span> &amp;{' '}
+            <span className="text-slate-400">Chess.com Public API</span>
           </span>
           <a
             href={reportIssueUrl}
